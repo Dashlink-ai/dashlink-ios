@@ -5,6 +5,7 @@ let package = Package(
     name: "Dashlink",
     platforms: [
         .iOS(.v13),
+        .macOS(.v12),
     ],
     products: [
         .library(name: "Dashlink", targets: ["Dashlink"]),
