@@ -1,6 +1,16 @@
 # Getting started
 
-## 1. Add the package
+## 1. Create a Dynamic Link API key and configure
+
+In Dashlink: Settings → API Keys → Type **Dynamic Link**. Copy the `dlk_sdk_…` key (shown once).
+
+Call `DynamicLinks.configure` before any resolve. REST keys (`dlk_live_`) are rejected.
+
+```swift
+DynamicLinks.configure(apiKey: "dlk_sdk_…")
+```
+
+## 2. Add the package
 
 Xcode → File → Add Package Dependencies → `https://github.com/dashlink/dashlink-ios.git` from `1.0.0`.
 
@@ -12,17 +22,17 @@ Or in `Package.swift`:
 
 CocoaPods: `pod 'Dashlink', '~> 1.0.0'`.
 
-## 2. Declare the Dynamic Link host
+## 3. Declare the Dynamic Link host
 
-Associated Domains must include `applinks:` plus the **Dynamic Link domain**, not only the marketing site.
+Associated Domains must include `applinks:` plus the **Dynamic Link domain** (`yourbrand.dshl.in` — that is `{subdomain}.dshl.in`), not only the marketing site (`example.com`).
 
 ```
-applinks:jn.dshl.in
+applinks:yourbrand.dshl.in
 ```
 
 Dashlink mirrors the AASA file onto that host with `paths: *`. iOS still has to claim the host. Delete and reinstall after changing entitlements.
 
-## 3. Receive Universal Links
+## 4. Receive Universal Links
 
 ```swift
 func application(
@@ -32,7 +42,8 @@ func application(
 ) -> Bool {
     guard userActivity.activityType == NSUserActivityTypeBrowsingWeb,
           let url = userActivity.webpageURL else { return false }
-    DynamicLinks.shared.dynamicLinkHosts = ["jn.dshl.in"]
+    DynamicLinks.configure(apiKey: "dlk_sdk_…")
+    DynamicLinks.shared.dynamicLinkHosts = ["yourbrand.dshl.in"]
     DynamicLinks.shared.handleUniversalLink(url) { link, error in
         guard let appUrl = link?.appUrl else { return }
         // Route to the screen for appUrl
@@ -43,7 +54,7 @@ func application(
 
 Scene-based apps use `scene(_:continue:)` with the same `webpageURL`.
 
-## 4. First-open deferred check
+## 5. First-open deferred check
 
 Call once at launch:
 
@@ -53,9 +64,9 @@ DynamicLinks.shared.performDeferredCheckIfNeeded { link, error in
 }
 ```
 
-## 5. Decide whether you need the SDK
+## 6. Decide whether you need the SDK
 
-- **Routing only** (app already installed, host declared): the OS delivers `https://jn.dshl.in/GQo0e6`. Parse it or call `GET /GQo0e6?format=json&platform=ios`.
+- **Routing only** (app already installed, host declared): the OS delivers `https://yourbrand.dshl.in/Ab12Cd`. Parse it or call `GET /Ab12Cd?format=json&platform=ios` with `X-API-Key: dlk_sdk_…`.
 - **Deferred + joinable tracking**: keep the SDK. First open after App Store install reads the pasteboard, navigates to `appUrl`, and publishes `deferred_open` with the same `click_id` as the store tap.
 
 Without the SDK, a fresh install opens on the home screen and the store tap cannot be joined to first open.

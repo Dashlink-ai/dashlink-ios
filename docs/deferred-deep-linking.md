@@ -6,7 +6,7 @@ On **first open after install** the SDK:
 
 1. Reads `UIPasteboard.general` if `DashlinkPasteboardRetrievalEnabled` is not `NO`.
 2. Accepts the value only when it looks like this app’s Dynamic Link host.
-3. JSON-resolves `GET {short}?format=json&platform=ios&deferred=1&match=pasteboard&click_id=…&sdk=ios&sdk_version=1.0.0&first_open=1`.
+3. JSON-resolves `GET {short}?format=json&platform=ios&deferred=1&match=pasteboard&click_id=…&sdk=ios&sdk_version=1.0.0&first_open=1` with `X-API-Key: dlk_sdk_…`. A 401 means the key is missing, not a Dynamic Link key, revoked, or bound to another organization — no `deferred_open` is published.
 4. Returns `PendingDynamicLink` (`appUrl`, UTMs, `isDeferred=true`, `clickId`).
 5. **Clears** the pasteboard value and marks deferred consumed so a later launch does not re-fire.
 

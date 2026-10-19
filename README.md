@@ -1,8 +1,9 @@
 # Dashlink iOS SDK
 
-Receive App Dynamic Links in an iOS app. Routing (opening the installed app from `https://your-domain/abc`) is a Universal Link and does **not** require this SDK. Recovering the original content after an App Store install **does**.
+Receive App Dynamic Links in an iOS app. Routing (opening the installed app from `https://yourbrand.dshl.in/Ab12Cd`) is a Universal Link and does **not** require this SDK. Recovering the original content after an App Store install **does**.
 
 ```swift
+DynamicLinks.configure(apiKey: "dlk_sdk_…")
 DynamicLinks.shared.handleUniversalLink(url) { link, error in
     link?.appUrl  // plus utm*, isDeferred, clickId
 }
@@ -34,10 +35,18 @@ pod 'Dashlink', '~> 1.0.0'
 Dashlink already hosts the Apple app site association file on the Dynamic Link domain. The app must still declare that **host**:
 
 ```
-applinks:jn.dshl.in
+applinks:yourbrand.dshl.in
 ```
 
 Without Associated Domains, Safari never hands the tap to the app. The SDK cannot invent OS intercept. After adding the entitlement, delete and reinstall so iOS refetches the association file.
+
+## API key (required)
+
+JSON resolve that writes tracking requires a **Dynamic Link** API key. REST keys (`dlk_live_`) are rejected.
+
+1. Settings → API Keys → Type **Dynamic Link**.
+2. Copy the `dlk_sdk_…` key once and call `DynamicLinks.configure(apiKey:)` before `handleUniversalLink` / `performDeferredCheckIfNeeded`.
+3. The SDK sends it as `X-API-Key` (header only). A leaked IPA key can hit that org’s resolve URL; it cannot call the dashboard REST API.
 
 ## What the SDK does
 

@@ -10,7 +10,9 @@ final class AppDelegate: UIResponder, UIApplicationDelegate {
         _ application: UIApplication,
         didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil
     ) -> Bool {
-        DynamicLinks.shared.dynamicLinkHosts = ["jn.dshl.in"]
+        // Replace with a Dynamic Link key from Settings → API Keys (Type: Dynamic Link).
+        DynamicLinks.configure(apiKey: "dlk_sdk_REPLACE_ME")
+        DynamicLinks.shared.dynamicLinkHosts = ["yourbrand.dshl.in"]
         let window = UIWindow(frame: UIScreen.main.bounds)
         let root = UIViewController()
         root.view.backgroundColor = .systemBackground

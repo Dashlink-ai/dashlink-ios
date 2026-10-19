@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **Breaking:** `DynamicLinks.configure(apiKey:)` is required before `handleUniversalLink` / `performDeferredCheckIfNeeded`. Use a Dynamic Link key (`dlk_sdk_…`). REST keys are rejected. JSON resolve sends `X-API-Key`.
+
 ## 1.0.0
 
 - `DynamicLinks.shared.handleUniversalLink` JSON-resolves live Universal Link taps (`app_open`).

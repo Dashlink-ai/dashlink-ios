@@ -4,20 +4,21 @@ struct ResolveClient {
     var session: URLSession = .shared
     var retryCount: Int = 1
 
-    func fetch(_ url: URL, completion: @escaping (Result<[String: String], Error>) -> Void) {
-        attempt(url, remaining: retryCount, completion: completion)
+    func fetch(_ url: URL, apiKey: String, completion: @escaping (Result<[String: String], Error>) -> Void) {
+        attempt(url, apiKey: apiKey, remaining: retryCount, completion: completion)
     }
 
-    private func attempt(_ url: URL, remaining: Int, completion: @escaping (Result<[String: String], Error>) -> Void) {
+    private func attempt(_ url: URL, apiKey: String, remaining: Int, completion: @escaping (Result<[String: String], Error>) -> Void) {
         var request = URLRequest(url: url)
         request.httpMethod = "GET"
         request.setValue("application/json", forHTTPHeaderField: "Accept")
         request.setValue("DashlinkiOS/\(DynamicLinks.sdkVersion)", forHTTPHeaderField: "User-Agent")
+        request.setValue(apiKey, forHTTPHeaderField: "X-API-Key")
         request.timeoutInterval = 8
         session.dataTask(with: request) { data, response, error in
             if let error {
                 if remaining > 0 {
-                    attempt(url, remaining: remaining - 1, completion: completion)
+                    attempt(url, apiKey: apiKey, remaining: remaining - 1, completion: completion)
                     return
                 }
                 completion(.failure(error))
@@ -26,7 +27,7 @@ struct ResolveClient {
             let code = (response as? HTTPURLResponse)?.statusCode ?? 0
             guard (200...299).contains(code) else {
                 if remaining > 0 {
-                    attempt(url, remaining: remaining - 1, completion: completion)
+                    attempt(url, apiKey: apiKey, remaining: remaining - 1, completion: completion)
                     return
                 }
                 completion(.failure(DashlinkError.httpStatus(code)))

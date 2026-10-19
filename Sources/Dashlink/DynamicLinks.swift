@@ -4,6 +4,7 @@ import Foundation
 /// Recovering the original content after an App Store install does.
 ///
 /// ```
+/// DynamicLinks.configure(apiKey: "dlk_sdk_…")
 /// DynamicLinks.shared.handleUniversalLink(url) { link, error in
 ///     // link?.appUrl
 /// }
@@ -14,6 +15,7 @@ import Foundation
 public final class DynamicLinks: @unchecked Sendable {
     public static let shared = DynamicLinks()
     public static let sdkVersion = "1.0.0"
+    static let apiKeyDefaultsKey = "ai.dashlink.sdk.apiKey"
 
     public typealias Completion = (PendingDynamicLink?, Error?) -> Void
 
@@ -25,6 +27,31 @@ public final class DynamicLinks: @unchecked Sendable {
 
     /// Hosts treated as Dynamic Link domains. Empty means any https URL with a back-half.
     public var dynamicLinkHosts: Set<String> = []
+
+    private var apiKey: String?
+
+    /// Persist a Dynamic Link API key (`dlk_sdk_…`) before any resolve.
+    public static func configure(apiKey: String) {
+        do {
+            let key = try normalizeSdkApiKey(apiKey)
+            shared.apiKey = key
+            UserDefaults.standard.set(key, forKey: apiKeyDefaultsKey)
+        } catch {
+            preconditionFailure("DynamicLinks.configure requires a Dynamic Link API key (prefix dlk_sdk_)")
+        }
+    }
+
+    func requireAPIKey() throws -> String {
+        if let apiKey, !apiKey.isEmpty {
+            return try normalizeSdkApiKey(apiKey)
+        }
+        if let stored = defaults.string(forKey: Self.apiKeyDefaultsKey), !stored.isEmpty {
+            let key = try normalizeSdkApiKey(stored)
+            apiKey = key
+            return key
+        }
+        throw DashlinkError.notConfigured
+    }
 
     /// Override in tests. Production uses `UIPasteboard.general`.
     var pasteboardOverride: PasteboardReading? {
@@ -100,7 +127,14 @@ public final class DynamicLinks: @unchecked Sendable {
             sdkVersion: DynamicLinks.sdkVersion,
             firstOpen: firstOpen
         )
-        resolve.fetch(request) { result in
+        let key: String
+        do {
+            key = try requireAPIKey()
+        } catch {
+            DispatchQueue.main.async { completion(nil, error) }
+            return
+        }
+        resolve.fetch(request, apiKey: key) { result in
             switch result {
             case .success(let fields):
                 let pending = PendingDynamicLink.from(fields: fields, shortUrl: url)

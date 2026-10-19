@@ -20,6 +20,8 @@ JSON query the SDK sends:
 - `sdk_version` (this library: `1.0.0`)
 - `first_open=0|1`
 
+JSON resolve sends `X-API-Key` (the Dynamic Link key). Outcomes publish only when that key’s organization matches the shortlink. Replay of the same `click_id` still returns `app_url` but does not publish a second `deferred_open`.
+
 JSON body includes `click_id`, `is_deferred`, `match_type`, UTMs, `app_url`, `outcome`.
 
 Campaign totals should unique-count by `click_id`. Do not add `deferred_open` to click volume.

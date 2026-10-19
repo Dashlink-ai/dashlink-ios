@@ -68,6 +68,8 @@ public enum DashlinkError: Error, LocalizedError, Equatable {
     case httpStatus(Int)
     case emptyBody
     case decode
+    case notConfigured
+    case invalidAPIKey
 
     public var errorDescription: String? {
         switch self {
@@ -75,6 +77,16 @@ public enum DashlinkError: Error, LocalizedError, Equatable {
         case .httpStatus(let code): return "JSON resolve failed HTTP \(code)"
         case .emptyBody: return "JSON resolve returned an empty body"
         case .decode: return "JSON resolve body was not an object"
+        case .notConfigured: return "Call DynamicLinks.configure(apiKey:) before resolving"
+        case .invalidAPIKey: return "DynamicLinks.configure requires a Dynamic Link API key (prefix dlk_sdk_)"
         }
     }
+}
+
+func normalizeSdkApiKey(_ apiKey: String) throws -> String {
+    let trimmed = apiKey.trimmingCharacters(in: .whitespacesAndNewlines)
+    guard trimmed.hasPrefix("dlk_sdk_") else {
+        throw DashlinkError.invalidAPIKey
+    }
+    return trimmed
 }
