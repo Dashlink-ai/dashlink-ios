@@ -1,6 +1,6 @@
 # Dashlink iOS SDK
 
-Receive App Dynamic Links in an iOS app. Routing (opening the installed app from `https://yourbrand.dshl.in/Ab12Cd`) is a Universal Link and does **not** require this SDK. Recovering the original content after an App Store install **does**.
+Receive App Dynamic Links in an iOS app. Routing (opening the installed app from `https://demo.dshl.in/Ab12Cd`) is a Universal Link and does **not** require this SDK. Recovering the original content after an App Store install **does**.
 
 ```swift
 DynamicLinks.configure(apiKey: "dlk_sdk_…")
@@ -35,7 +35,7 @@ pod 'Dashlink', '~> 1.0.0'
 Dashlink already hosts the Apple app site association file on the Dynamic Link domain. The app must still declare that **host**:
 
 ```
-applinks:yourbrand.dshl.in
+applinks:demo.dshl.in
 ```
 
 Without Associated Domains, Safari never hands the tap to the app. The SDK cannot invent OS intercept. After adding the entitlement, delete and reinstall so iOS refetches the association file.

@@ -3,23 +3,23 @@ import XCTest
 
 final class LinkParserTests: XCTestCase {
     func testClickIdFromDlCid() {
-        let url = URL(string: "https://yourbrand.dshl.in/Ab12Cd?dl_cid=cid-join-1")!
+        let url = URL(string: "https://demo.dshl.in/Ab12Cd?dl_cid=cid-join-1")!
         XCTAssertEqual(LinkParser.clickId(from: url), "cid-join-1")
     }
 
     func testIsDynamicLinkRejectsWellKnown() {
-        let url = URL(string: "https://yourbrand.dshl.in/.well-known/apple-app-site-association")!
-        XCTAssertFalse(LinkParser.isDynamicLink(url, hosts: ["yourbrand.dshl.in"]))
+        let url = URL(string: "https://demo.dshl.in/.well-known/apple-app-site-association")!
+        XCTAssertFalse(LinkParser.isDynamicLink(url, hosts: ["demo.dshl.in"]))
     }
 
     func testIsDynamicLinkAcceptsBackHalf() {
-        let url = URL(string: "https://yourbrand.dshl.in/Ab12Cd")!
-        XCTAssertTrue(LinkParser.isDynamicLink(url, hosts: ["yourbrand.dshl.in"]))
+        let url = URL(string: "https://demo.dshl.in/Ab12Cd")!
+        XCTAssertTrue(LinkParser.isDynamicLink(url, hosts: ["demo.dshl.in"]))
         XCTAssertFalse(LinkParser.isDynamicLink(url, hosts: ["other.dshl.in"]))
     }
 
     func testResolveQueryAddsDeferredContract() {
-        let url = URL(string: "https://yourbrand.dshl.in/Ab12Cd?dl_cid=cid-1")!
+        let url = URL(string: "https://demo.dshl.in/Ab12Cd?dl_cid=cid-1")!
         let out = LinkParser.withResolveQuery(
             url,
             platform: "ios",
@@ -41,8 +41,8 @@ final class LinkParserTests: XCTestCase {
     }
 
     func testHttpsURLExtractsFromClipboardNoise() {
-        let raw = "Copied https://yourbrand.dshl.in/Ab12Cd?dl_cid=z9 for Dashlink"
-        XCTAssertEqual(LinkParser.httpsURL(in: raw)?.host, "yourbrand.dshl.in")
+        let raw = "Copied https://demo.dshl.in/Ab12Cd?dl_cid=z9 for Dashlink"
+        XCTAssertEqual(LinkParser.httpsURL(in: raw)?.host, "demo.dshl.in")
         XCTAssertEqual(LinkParser.clickId(from: LinkParser.httpsURL(in: raw)!), "z9")
     }
 
@@ -55,7 +55,7 @@ final class LinkParserTests: XCTestCase {
             "outcome": "deferred_open",
             "utm_source": "sms",
         ]
-        let pending = PendingDynamicLink.from(fields: fields, shortUrl: URL(string: "https://yourbrand.dshl.in/Ab12Cd"))
+        let pending = PendingDynamicLink.from(fields: fields, shortUrl: URL(string: "https://demo.dshl.in/Ab12Cd"))
         XCTAssertEqual(pending.appUrl?.absoluteString, "https://example.com/article/1")
         XCTAssertTrue(pending.isDeferred)
         XCTAssertEqual(pending.clickId, "cid-1")

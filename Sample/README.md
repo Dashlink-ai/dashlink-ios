@@ -1,8 +1,8 @@
 # Dashlink iOS sample
 
-Minimal receiver. Open `SampleApp` in Xcode, set the Associated Domains entitlement to `applinks:yourbrand.dshl.in` (or your `{subdomain}.dshl.in` host), replace `dlk_sdk_REPLACE_ME` with a Dynamic Link API key (Settings → API Keys → Type Dynamic Link), then:
+Minimal receiver. Open `SampleApp` in Xcode, set the Associated Domains entitlement to `applinks:demo.dshl.in` (or your `{subdomain}.dshl.in` host), replace `dlk_sdk_REPLACE_ME` with a Dynamic Link API key (Settings → API Keys → Type Dynamic Link), then:
 
-**Live tap:** open `https://yourbrand.dshl.in/{back_half}` with the app installed. Status should show App open and `appUrl`.
+**Live tap:** open `https://demo.dshl.in/{back_half}` with the app installed. Status should show App open and `appUrl`.
 
 **Deferred acceptance:**
 

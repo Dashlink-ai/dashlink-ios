@@ -4,7 +4,7 @@
 <dict>
     <key>com.apple.developer.associated-domains</key>
     <array>
-        <string>applinks:yourbrand.dshl.in</string>
+        <string>applinks:demo.dshl.in</string>
     </array>
 </dict>
 </plist>
