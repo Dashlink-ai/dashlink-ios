@@ -23,24 +23,20 @@ Verify in a blank iOS app: **File → Add Package Dependencies** → `https://gi
 
 ## CocoaPods Trunk
 
-One-time Trunk registration (email: `engineering@dashlink.ai`):
+### CocoaPods (git-based; Trunk read-only for new pods)
 
-```bash
-pod trunk register engineering@dashlink.ai 'Dashlink' --description='Dashlink iOS SDK'
-# Click the link in the verification email
-pod trunk me   # should show your session
+As of December 2026, CocoaPods **Trunk does not accept new podspecs**. Document this install line (bump the tag each release):
+
+```ruby
+pod 'Dashlink', :git => 'https://github.com/Dashlink-ai/dashlink-ios.git', :tag => '1.0.x'
 ```
 
-Add GitHub secret **`COCOAPODS_TRUNK_TOKEN`** (from `~/.netrc` entry for `trunk.cocoapods.org` after verification).
-
-Per release:
-
-1. Tag on GitHub (`1.0.x`) — or run **Actions → CocoaPods Trunk → Run workflow**.
-2. Workflow runs `pod lib lint` and `pod trunk push` on `macos-latest`.
+Per release: push a semver tag — workflow **CocoaPods lint** runs `pod lib lint` on tags.
 
 ## After publish
 
-- Confirm [CocoaPods](https://cocoapods.org/pods/Dashlink) and GitHub Releases (optional) show the new version.
+- Confirm the GitHub tag and SPM resolution from `https://github.com/Dashlink-ai/dashlink-ios`.
+- CocoaPods lint workflow green on the tag.
 - Mintlify iOS guide: [docs.dashlink.ai](https://docs.dashlink.ai/guides/app-dynamic-links/ios) — update only if install pins or behavior changed.
 
 ## Template for other SDKs
