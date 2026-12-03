@@ -26,7 +26,7 @@ final class LinkParserTests: XCTestCase {
             deferred: true,
             match: "pasteboard",
             clickId: "cid-1",
-            sdkVersion: "1.0.1",
+            sdkVersion: "1.0.2",
             firstOpen: true
         )
         let items = URLComponents(url: out, resolvingAgainstBaseURL: false)!.queryItems!
@@ -37,7 +37,7 @@ final class LinkParserTests: XCTestCase {
         XCTAssertEqual(value("click_id"), "cid-1")
         XCTAssertEqual(value("first_open"), "1")
         XCTAssertEqual(value("sdk"), "ios")
-        XCTAssertEqual(value("sdk_version"), "1.0.1")
+        XCTAssertEqual(value("sdk_version"), "1.0.2")
     }
 
     func testHttpsURLExtractsFromClipboardNoise() {

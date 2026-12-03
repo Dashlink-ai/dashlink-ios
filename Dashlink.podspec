@@ -1,6 +1,6 @@
 Pod::Spec.new do |s|
   s.name             = 'Dashlink'
-  s.version          = '1.0.1'
+  s.version          = '1.0.2'
   s.summary          = 'Deep linking and deferred deep linking for Dashlink App Dynamic Links on iOS.'
   s.homepage         = 'https://docs.dashlink.ai/guides/app-dynamic-links/ios'
   s.documentation_url = 'https://docs.dashlink.ai/guides/app-dynamic-links/ios'

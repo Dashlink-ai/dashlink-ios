@@ -7,7 +7,7 @@ Checklist for maintainers. Use the **engineering-dashlink** Git identity on rele
 1. Bump `DynamicLinks.sdkVersion`, `Dashlink.podspec` version, README install pins, and `CHANGELOG.md`.
 2. Open a PR; ensure **CI** passes:
    - `swift build` / `swift test` with `-warnings-as-errors`
-   - `pod lib lint Dashlink.podspec --local --allow-warnings=false`
+   - `pod lib lint --platforms=ios --swift-version=5.9`
 3. Merge to `main`.
 
 ## Git tag (Swift Package Manager)

@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 1.0.2
+
+- CI: `macos-latest`, Swift warnings-as-errors, `pod lib lint` for private-repo workflow.
+
 ## 1.0.1
 
 - Branded README, corrected GitHub and CocoaPods metadata, Mintlify documentation links.
