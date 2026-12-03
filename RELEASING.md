@@ -2,6 +2,17 @@
 
 Checklist for maintainers. Use the **engineering-dashlink** Git identity on release commits.
 
+### GitHub account (public attribution)
+
+Tags, pushes, and **Actions → Run workflow** are attributed to the **GitHub user** that performed the push or dispatch—not the commit author name. On public org repos, use only **`engineering-dashlink`**:
+
+```bash
+gh auth switch -h github.com -u engineering-dashlink
+gh auth setup-git -h github.com
+```
+
+Personal GitHub accounts must not push to `Dashlink-ai/*` SDK/docs repos or trigger org workflows.
+
 ## Before every release
 
 1. Bump `DynamicLinks.sdkVersion`, `Dashlink.podspec` version, README install pins, and `CHANGELOG.md`.
