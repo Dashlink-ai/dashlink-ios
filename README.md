@@ -1,6 +1,9 @@
 <p align="center">
   <a href="https://dashlink.ai">
-    <img src="assets/dashlink-icon-logo.svg" alt="Dashlink" width="72" height="72" />
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="assets/dashlink-logo-dark.svg" />
+      <img src="assets/dashlink-logo.svg" alt="Dashlink" width="320" />
+    </picture>
   </a>
 </p>
 
