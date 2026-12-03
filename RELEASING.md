@@ -23,19 +23,20 @@ Verify in a blank iOS app: **File → Add Package Dependencies** → `https://gi
 
 ## CocoaPods Trunk
 
-One-time (if not already registered):
+One-time Trunk registration (email: `engineering@dashlink.ai`):
 
 ```bash
-pod trunk register engineering@dashlink.ai 'engineering-dashlink' --description='Dashlink iOS SDK'
-# confirm email from CocoaPods
+pod trunk register engineering@dashlink.ai 'Dashlink' --description='Dashlink iOS SDK'
+# Click the link in the verification email
+pod trunk me   # should show your session
 ```
 
-Per release (after tag is on GitHub):
+Add GitHub secret **`COCOAPODS_TRUNK_TOKEN`** (from `~/.netrc` entry for `trunk.cocoapods.org` after verification).
 
-```bash
-pod spec lint Dashlink.podspec --platforms=ios
-pod trunk push Dashlink.podspec
-```
+Per release:
+
+1. Tag on GitHub (`1.0.x`) — or run **Actions → CocoaPods Trunk → Run workflow**.
+2. Workflow runs `pod lib lint` and `pod trunk push` on `macos-latest`.
 
 ## After publish
 

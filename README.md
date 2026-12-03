@@ -131,5 +131,5 @@ Event names and analytics join rules: [iOS SDK docs](https://docs.dashlink.ai/gu
 
 ## Support
 
-- Email: [hello@dashlink.ai](mailto:hello@dashlink.ai)
+- Email: [support@dashlink.ai](mailto:support@dashlink.ai)
 - [CHANGELOG](CHANGELOG.md)
