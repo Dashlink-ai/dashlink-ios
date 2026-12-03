@@ -55,11 +55,13 @@ Add the **Dashlink** product to your app target.
 
 ### CocoaPods
 
+CocoaPods **Trunk** no longer accepts new pods (read-only since December 2026). Install from the **Git tag** instead:
+
 ```ruby
-pod 'Dashlink', '~> 1.0.2'
+pod 'Dashlink', :git => 'https://github.com/Dashlink-ai/dashlink-ios.git', :tag => '1.0.2'
 ```
 
-Run `pod repo update` after the pod is published to the CocoaPods trunk.
+If the pod is later listed on Trunk (legacy pod), you can use `pod 'Dashlink', '~> 1.0.2'`.
 
 ## Quick start
 

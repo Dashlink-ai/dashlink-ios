@@ -1,4 +1,4 @@
-name: CocoaPods Trunk
+name: CocoaPods lint
 
 on:
   workflow_dispatch:
@@ -7,7 +7,7 @@ on:
       - '[0-9]+.[0-9]+.[0-9]+'
 
 jobs:
-  trunk-push:
+  pod-lint:
     if: github.repository == 'Dashlink-ai/dashlink-ios'
     runs-on: macos-latest
     steps:
@@ -16,12 +16,3 @@ jobs:
         run: gem install cocoapods --no-document
       - name: Pod lib lint
         run: pod lib lint --platforms=ios --swift-version=5.9
-      - name: Push to CocoaPods Trunk
-        env:
-          COCOAPODS_TRUNK_TOKEN: ${{ secrets.COCOAPODS_TRUNK_TOKEN }}
-        run: |
-          if [ -z "$COCOAPODS_TRUNK_TOKEN" ]; then
-            echo "Set repository secret COCOAPODS_TRUNK_TOKEN (from pod trunk register email)."
-            exit 1
-          fi
-          pod trunk push Dashlink.podspec

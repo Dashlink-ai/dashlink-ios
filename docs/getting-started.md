@@ -22,7 +22,7 @@ Or in `Package.swift`:
 .package(url: "https://github.com/Dashlink-ai/dashlink-ios.git", from: "1.0.2")
 ```
 
-CocoaPods: `pod 'Dashlink', '~> 1.0.2'`.
+CocoaPods (from Git tag): `pod 'Dashlink', :git => 'https://github.com/Dashlink-ai/dashlink-ios.git', :tag => '1.0.2'`.
 
 ## 3. Declare the Dynamic Link host
 
