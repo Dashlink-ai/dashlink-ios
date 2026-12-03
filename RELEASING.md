@@ -33,8 +33,8 @@ pod trunk register engineering@dashlink.ai 'engineering-dashlink' --description=
 Per release (after tag is on GitHub):
 
 ```bash
-pod spec lint Dashlink.podspec --allow-warnings=false
-pod trunk push Dashlink.podspec --allow-warnings=false
+pod spec lint Dashlink.podspec --platforms=ios
+pod trunk push Dashlink.podspec
 ```
 
 ## After publish
