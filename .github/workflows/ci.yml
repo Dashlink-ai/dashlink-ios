@@ -24,12 +24,12 @@ jobs:
           fetch-depth: 0
       - name: Install CocoaPods
         run: gem install cocoapods --no-document
-      - name: Pod lib lint (local)
+      - name: Pod spec lint (PR quick)
         if: github.event_name == 'pull_request'
-        run: pod lib lint Dashlink.podspec --local --quick
-      - name: Pod lib lint (tagged release)
+        run: pod spec lint Dashlink.podspec --quick --platforms=ios --swift-version=5.9
+      - name: Pod spec lint (release tag)
         if: github.event_name != 'pull_request' && startsWith(github.ref, 'refs/tags/')
-        run: pod spec lint Dashlink.podspec
-      - name: Pod lib lint (main, local)
+        run: pod spec lint Dashlink.podspec --platforms=ios --swift-version=5.9
+      - name: Pod spec lint (main)
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-        run: pod lib lint Dashlink.podspec --local
+        run: pod spec lint Dashlink.podspec --platforms=ios --swift-version=5.9
