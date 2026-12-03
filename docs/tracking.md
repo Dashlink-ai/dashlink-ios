@@ -17,7 +17,7 @@ JSON query the SDK sends:
 - `match=direct|pasteboard`
 - `click_id`
 - `sdk=ios`
-- `sdk_version` (this library: `1.0.0`)
+- `sdk_version` (this library: `1.0.1`)
 - `first_open=0|1`
 
 JSON resolve sends `X-API-Key` (the Dynamic Link key). Outcomes publish only when that key’s organization matches the shortlink. Replay of the same `click_id` still returns `app_url` but does not publish a second `deferred_open`.

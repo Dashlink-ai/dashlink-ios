@@ -3,12 +3,33 @@ name: CI
 on:
   push:
     branches: [main, master]
+    tags: ['*']
   pull_request:
 
 jobs:
-  test:
+  swift:
     runs-on: macos-14
     steps:
       - uses: actions/checkout@v4
+      - name: Swift build (warnings as errors)
+        run: swift build -v -Xswiftc -warnings-as-errors
       - name: Swift tests
-        run: swift test
+        run: swift test -v -Xswiftc -warnings-as-errors
+
+  pod-lint:
+    runs-on: macos-14
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Install CocoaPods
+        run: gem install cocoapods --no-document
+      - name: Pod lib lint (local)
+        if: github.event_name == 'pull_request'
+        run: pod lib lint Dashlink.podspec --local --allow-warnings=false --quick
+      - name: Pod lib lint (tagged release)
+        if: github.event_name != 'pull_request' && startsWith(github.ref, 'refs/tags/')
+        run: pod spec lint Dashlink.podspec --allow-warnings=false
+      - name: Pod lib lint (main, local)
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        run: pod lib lint Dashlink.podspec --local --allow-warnings=false

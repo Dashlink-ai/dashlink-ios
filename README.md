@@ -1,73 +1,135 @@
-# Dashlink iOS SDK
+<p align="center">
+  <a href="https://dashlink.ai">
+    <img src="assets/dashlink-icon-logo.svg" alt="Dashlink" width="72" height="72" />
+  </a>
+</p>
 
-Receive App Dynamic Links in an iOS app. Routing (opening the installed app from `https://demo.dshl.in/Ab12Cd`) is a Universal Link and does **not** require this SDK. Recovering the original content after an App Store install **does**.
+<h1 align="center">Dashlink iOS SDK</h1>
 
-```swift
-DynamicLinks.configure(apiKey: "dlk_sdk_…")
-DynamicLinks.shared.handleUniversalLink(url) { link, error in
-    link?.appUrl  // plus utm*, isDeferred, clickId
-}
+<p align="center">
+  <strong>Deep linking and install attribution for iOS</strong> — Universal Links when the app is installed, deferred deep linking after App Store install, and campaign attribution tied to the original link click.
+</p>
 
-// first launch after install:
-DynamicLinks.shared.performDeferredCheckIfNeeded { link, error in
-    // pasteboard recovery
-}
-```
+<p align="center">
+  <a href="https://github.com/Dashlink-ai/dashlink-ios/blob/main/LICENSE">Apache-2.0</a> ·
+  iOS 13+ · SPM & CocoaPods ·
+  <a href="https://docs.dashlink.ai/guides/app-dynamic-links/ios">Documentation</a>
+</p>
 
-## Install
+---
+
+## Documentation
+
+**Full guide on Dashlink Docs:** [iOS SDK](https://docs.dashlink.ai/guides/app-dynamic-links/ios)
+
+| Topic | Link |
+|--------|------|
+| App association (AASA, Associated Domains) | [App association](https://docs.dashlink.ai/guides/app-dynamic-links/app-association) |
+| Receive & JSON resolve contract | [Receive](https://docs.dashlink.ai/guides/app-dynamic-links/receive) |
+| API keys (`dlk_sdk_…`) | [API keys](https://docs.dashlink.ai/guides/api-keys) |
+| Sample project | [Sample/](Sample/) on GitHub |
+
+Canonical, in-depth content lives on Mintlify. The [`docs/`](docs/) folder here is a short supplement.
+
+## Requirements
+
+- Xcode 15+ · Swift 5.9+
+- **Dynamic Link API key** (`dlk_sdk_…`) — not REST keys (`dlk_live_`)
+- **Associated Domains** for your Dynamic Link host (`applinks:{subdomain}.dshl.in`)
+
+## Installation
 
 ### Swift Package Manager
 
-```swift
-.package(url: "https://github.com/dashlink/dashlink-ios.git", from: "1.0.0")
-```
+**Xcode:** File → Add Package Dependencies →
 
-Add the `Dashlink` product to your app target.
+`https://github.com/Dashlink-ai/dashlink-ios.git` (from **1.0.1**)
+
+Add the **Dashlink** product to your app target.
+
+**Package.swift:**
+
+```swift
+.package(url: "https://github.com/Dashlink-ai/dashlink-ios.git", from: "1.0.1")
+```
 
 ### CocoaPods
 
 ```ruby
-pod 'Dashlink', '~> 1.0.0'
+pod 'Dashlink', '~> 1.0.1'
 ```
 
-## Association (required, SDK or not)
+Run `pod repo update` after the pod is published to the CocoaPods trunk.
 
-Dashlink already hosts the Apple app site association file on the Dynamic Link domain. The app must still declare that **host**:
+## Quick start
+
+### 1. Configure
+
+```swift
+import Dashlink
+
+DynamicLinks.configure(apiKey: "dlk_sdk_…")
+DynamicLinks.shared.dynamicLinkHosts = ["yourbrand.dshl.in"]
+```
+
+Create the key in the dashboard: **Settings → API Keys → Type Dynamic Link**.
+
+### 2. Deep link routing (installed app)
+
+Handle Universal Links in your app delegate or scene delegate:
+
+```swift
+DynamicLinks.shared.handleUniversalLink(url) { link, error in
+    guard let appUrl = link?.appUrl else { return }
+  // Route in-app to appUrl; use link?.clickId for attribution context
+}
+```
+
+### 3. Deferred deep linking (first launch after install)
+
+Call once at launch after configure:
+
+```swift
+DynamicLinks.shared.performDeferredCheckIfNeeded { link, error in
+    guard let appUrl = link?.appUrl else { return }
+  // User installed from the store after tapping a Dynamic Link
+}
+```
+
+### 4. Platform setup
+
+Declare the Dynamic Link host in **Associated Domains**:
 
 ```
-applinks:demo.dshl.in
+applinks:yourbrand.dshl.in
 ```
 
-Without Associated Domains, Safari never hands the tap to the app. The SDK cannot invent OS intercept. After adding the entitlement, delete and reinstall so iOS refetches the association file.
+Reinstall the app after changing entitlements so iOS refetches the AASA file.
 
-## API key (required)
+Optional **Info.plist** — disable pasteboard-based deferred deep linking:
 
-JSON resolve that writes tracking requires a **Dynamic Link** API key. REST keys (`dlk_live_`) are rejected.
+```xml
+<key>DashlinkPasteboardRetrievalEnabled</key>
+<false/>
+```
 
-1. Settings → API Keys → Type **Dynamic Link**.
-2. Copy the `dlk_sdk_…` key once and call `DynamicLinks.configure(apiKey:)` before `handleUniversalLink` / `performDeferredCheckIfNeeded`.
-3. The SDK sends it as `X-API-Key` (header only). A leaked IPA key can hit that org’s resolve URL; it cannot call the dashboard REST API.
+Default is `YES`. iOS 14+ may show an Allow Paste prompt on first open when deferred deep linking runs.
 
 ## What the SDK does
 
-| Path | Behaviour |
-|---|---|
-| Installed tap (Universal Link) | JSON-resolves the short URL (`deferred=0`, `match=direct`), returns `appUrl`, analytics `app_open`. |
-| First open after App Store install | Reads the pasteboard (short URL + `dl_cid` copied by the store interstitial), JSON-resolves (`deferred=1`, `match=pasteboard`), navigates, analytics `deferred_open` **joined to that `click_id`**. Empty / foreign pasteboard → `deferred_miss`, consumed once. |
-| Later launches | Deferred is not re-run. |
+| Scenario | Deep linking | Attribution |
+|----------|--------------|-------------|
+| App installed, user taps Dynamic Link | Universal Link → `handleUniversalLink` → in-app `appUrl` (`app_open`) | New `click_id` on resolve |
+| App not installed → App Store → **first open** | Deferred deep link via pasteboard → `performDeferredCheckIfNeeded` | **`click_id` matches store tap** (`deferred_open`) |
+| Later launches | No repeated deferred check | — |
 
-iOS 14+ may show a **paste permission banner** on first open. That is expected. Set `DashlinkPasteboardRetrievalEnabled` to `NO` in Info.plist to skip pasteboard (deferred then cannot run). Default is YES.
+Routing from an installed app is primarily **Universal Links + Associated Domains**; the SDK adds JSON resolve, in-app destination, and measurement.
 
-See [Deferred deep linking](docs/deferred-deep-linking.md) and [Tracking](docs/tracking.md).
+This is **not** an MMP: no SKAdNetwork integration, no probabilistic fingerprinting, no paid-install attribution product.
 
-## Sample
+Event names and analytics join rules: [iOS SDK docs](https://docs.dashlink.ai/guides/app-dynamic-links/ios#tracking).
 
-[`Sample/`](Sample/) documents the live-tap and deferred acceptance path.
+## Support
 
-## Docs
-
-- [Getting started](docs/getting-started.md)
-- [Deferred deep linking](docs/deferred-deep-linking.md)
-- [Tracking](docs/tracking.md)
-
-This is not an MMP. There is no SKAdNetwork, no probabilistic fingerprinting, and no paid-install attribution.
+- Email: [hello@dashlink.ai](mailto:hello@dashlink.ai)
+- [CHANGELOG](CHANGELOG.md)

@@ -14,7 +14,7 @@ import Foundation
 /// ```
 public final class DynamicLinks: @unchecked Sendable {
     public static let shared = DynamicLinks()
-    public static let sdkVersion = "1.0.0"
+    public static let sdkVersion = "1.0.1"
     static let apiKeyDefaultsKey = "ai.dashlink.sdk.apiKey"
 
     public typealias Completion = (PendingDynamicLink?, Error?) -> Void
