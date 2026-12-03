@@ -26,10 +26,10 @@ jobs:
         run: gem install cocoapods --no-document
       - name: Pod lib lint (local)
         if: github.event_name == 'pull_request'
-        run: pod lib lint Dashlink.podspec --local --allow-warnings=false --quick
+        run: pod lib lint Dashlink.podspec --local --quick
       - name: Pod lib lint (tagged release)
         if: github.event_name != 'pull_request' && startsWith(github.ref, 'refs/tags/')
-        run: pod spec lint Dashlink.podspec --allow-warnings=false
+        run: pod spec lint Dashlink.podspec
       - name: Pod lib lint (main, local)
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-        run: pod lib lint Dashlink.podspec --local --allow-warnings=false
+        run: pod lib lint Dashlink.podspec --local
