@@ -66,6 +66,8 @@ DynamicLinks.shared.performDeferredCheckIfNeeded { link, error in
 }
 ```
 
+**Order matters on iOS:** call `handleUniversalLink` before `performDeferredCheckIfNeeded`. If the app was opened by a Universal Link and the deferred check runs first, the SDK can't tell that launch came from a link and may report it as a `deferred_miss`.
+
 ## 6. Decide whether you need the SDK
 
 - **Routing only** (app already installed, host declared): the OS delivers `https://demo.dshl.in/Ab12Cd`. Parse it or call `GET /Ab12Cd?format=json&platform=ios` with `X-API-Key: dlk_sdk_…`.

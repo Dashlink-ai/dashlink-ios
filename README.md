@@ -101,6 +101,8 @@ DynamicLinks.shared.performDeferredCheckIfNeeded { link, error in
 }
 ```
 
+**Order matters on iOS:** call `handleUniversalLink` before `performDeferredCheckIfNeeded`. If the app was opened by a Universal Link and the deferred check runs first, the SDK can't tell that launch came from a link and may report it as a `deferred_miss`.
+
 ### 4. Platform setup
 
 Declare the Dynamic Link host in **Associated Domains**:

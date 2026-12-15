@@ -20,7 +20,7 @@ The SDK keeps the Dashlink URL it read (with its click id) until the resolve set
 
 Each launch's check counts as one attempt, counted before the request. After 3 attempts, or 72 hours after the first attempt, whichever comes first, the check is consumed and the saved state is cleared. A second call while a check is running returns `(nil, nil)` straight away.
 
-If a Universal Link is already in hand (installed tap), handle that path and skip thinking of it as deferred.
+**Order matters on iOS:** call `handleUniversalLink` before `performDeferredCheckIfNeeded`. If the app was opened by a Universal Link and the deferred check runs first, the SDK can't tell that launch came from a link and may report it as a `deferred_miss`.
 
 ## Paste banner (iOS 14+)
 
