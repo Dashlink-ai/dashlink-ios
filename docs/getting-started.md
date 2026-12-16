@@ -14,15 +14,15 @@ DynamicLinks.configure(apiKey: "dlk_sdk_…")
 
 ## 2. Add the package
 
-Xcode → File → Add Package Dependencies → `https://github.com/Dashlink-ai/dashlink-ios.git` from `1.0.2`.
+Xcode → File → Add Package Dependencies → `https://github.com/Dashlink-ai/dashlink-ios.git` from `1.0.3`.
 
 Or in `Package.swift`:
 
 ```swift
-.package(url: "https://github.com/Dashlink-ai/dashlink-ios.git", from: "1.0.2")
+.package(url: "https://github.com/Dashlink-ai/dashlink-ios.git", from: "1.0.3")
 ```
 
-CocoaPods (from Git tag): `pod 'Dashlink', :git => 'https://github.com/Dashlink-ai/dashlink-ios.git', :tag => '1.0.2'`.
+CocoaPods (from Git tag): `pod 'Dashlink', :git => 'https://github.com/Dashlink-ai/dashlink-ios.git', :tag => '1.0.3'`.
 
 ## 3. Declare the Dynamic Link host
 
@@ -65,6 +65,8 @@ DynamicLinks.shared.performDeferredCheckIfNeeded { link, error in
     // navigate if link?.appUrl != nil
 }
 ```
+
+**Order matters on iOS:** call `handleUniversalLink` before `performDeferredCheckIfNeeded`. If the app was opened by a Universal Link and the deferred check runs first, the SDK can't tell that launch came from a link and may report it as a `deferred_miss`.
 
 ## 6. Decide whether you need the SDK
 

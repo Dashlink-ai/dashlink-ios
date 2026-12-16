@@ -67,4 +67,41 @@ enum LinkParser {
         let end = fromHttps.firstIndex(where: { $0.isWhitespace || $0 == "\"" || $0 == "'" }) ?? fromHttps.endIndex
         return URL(string: String(fromHttps[..<end]))
     }
+
+    static let defaultMissHost = "dshl.in"
+    static let deferredMissPath = "/_dl/deferred-miss"
+
+    /// `POST https://<host>/_dl/deferred-miss?platform=ios&reason=<reason>&sdk=ios&sdk_version=<ver>`.
+    /// Host is the first configured Dynamic Link host (sorted, since the set is unordered), else `dshl.in`.
+    /// No click id and no device identifiers.
+    static func deferredMissURL(hosts: Set<String>, reason: String, sdkVersion: String) -> URL? {
+        var comps = URLComponents()
+        comps.scheme = "https"
+        comps.host = missHost(hosts)
+        comps.path = deferredMissPath
+        comps.queryItems = [
+            URLQueryItem(name: "platform", value: "ios"),
+            URLQueryItem(name: "reason", value: reason),
+            URLQueryItem(name: "sdk", value: "ios"),
+            URLQueryItem(name: "sdk_version", value: sdkVersion),
+        ]
+        return comps.url
+    }
+
+    static func missHost(_ hosts: Set<String>) -> String {
+        let normalized = hosts
+            .map { raw -> String in
+                var host = raw.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+                for prefix in ["https://", "http://"] where host.hasPrefix(prefix) {
+                    host = String(host.dropFirst(prefix.count))
+                }
+                if let slash = host.firstIndex(of: "/") {
+                    host = String(host[..<slash])
+                }
+                return host
+            }
+            .filter { !$0.isEmpty }
+            .sorted()
+        return normalized.first ?? defaultMissHost
+    }
 }

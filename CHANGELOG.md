@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+## 1.0.3
+
+- Deferred check consumes the pasteboard link only after success. A 4xx other than 408 or 429 is permanent (consumed, not retried). 408, 429, 5xx, timeouts and network errors are retried on the next launch with the saved URL, without reading the pasteboard again, up to 3 attempts or 72 hours from the first attempt. The attempt is counted before the request. A second call while a check runs returns `(nil, nil)`. The pasteboard is pre-checked with `hasStrings` / `hasURLs` before the single read.
+- Report deferred misses: when the pasteboard holds no Dashlink URL (empty, denied or other text), the SDK sends one `POST https://{first Dynamic Link host, else dshl.in}/_dl/deferred-miss?platform=ios&reason=pasteboard_empty&sdk=ios&sdk_version=1.0.3` with `X-API-Key` (no body, no `click_id`, no device identifiers). Fire-and-forget, at most once per install. Not sent when pasteboard retrieval is disabled, after a Universal Link was handled, or for a URL that is retrying or hit the cap. The completion still gets `(nil, nil)`.
+
 ## 1.0.2
 
 - CI: `macos-latest`, Swift warnings-as-errors, `pod lib lint` for private-repo workflow.

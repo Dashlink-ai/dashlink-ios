@@ -46,14 +46,14 @@ Canonical, in-depth content lives on Mintlify. The [`docs/`](docs/) folder here 
 
 **Xcode:** File → Add Package Dependencies →
 
-`https://github.com/Dashlink-ai/dashlink-ios.git` (from **1.0.2**)
+`https://github.com/Dashlink-ai/dashlink-ios.git` (from **1.0.3**)
 
 Add the **Dashlink** product to your app target.
 
 **Package.swift:**
 
 ```swift
-.package(url: "https://github.com/Dashlink-ai/dashlink-ios.git", from: "1.0.2")
+.package(url: "https://github.com/Dashlink-ai/dashlink-ios.git", from: "1.0.3")
 ```
 
 ### CocoaPods
@@ -61,10 +61,10 @@ Add the **Dashlink** product to your app target.
 CocoaPods **Trunk** no longer accepts new pods (read-only since December 2026). Install from the **Git tag** instead:
 
 ```ruby
-pod 'Dashlink', :git => 'https://github.com/Dashlink-ai/dashlink-ios.git', :tag => '1.0.2'
+pod 'Dashlink', :git => 'https://github.com/Dashlink-ai/dashlink-ios.git', :tag => '1.0.3'
 ```
 
-If the pod is later listed on Trunk (legacy pod), you can use `pod 'Dashlink', '~> 1.0.2'`.
+If the pod is later listed on Trunk (legacy pod), you can use `pod 'Dashlink', '~> 1.0.3'`.
 
 ## Quick start
 
@@ -101,6 +101,8 @@ DynamicLinks.shared.performDeferredCheckIfNeeded { link, error in
 }
 ```
 
+**Order matters on iOS:** call `handleUniversalLink` before `performDeferredCheckIfNeeded`. If the app was opened by a Universal Link and the deferred check runs first, the SDK can't tell that launch came from a link and may report it as a `deferred_miss`.
+
 ### 4. Platform setup
 
 Declare the Dynamic Link host in **Associated Domains**:
@@ -126,6 +128,8 @@ Default is `YES`. iOS 14+ may show an Allow Paste prompt on first open when defe
 |----------|--------------|-------------|
 | App installed, user taps Dynamic Link | Universal Link → `handleUniversalLink` → in-app `appUrl` (`app_open`) | New `click_id` on resolve |
 | App not installed → App Store → **first open** | Deferred deep link via pasteboard → `performDeferredCheckIfNeeded` | **`click_id` matches store tap** (`deferred_open`) |
+| First open, resolve fails with 408, 429, 5xx or a network error | Pasteboard and check kept; completion gets the error; next launch retries the saved URL (up to 3 attempts or 72 hours) | — |
+| First open, no Dashlink URL on the pasteboard (empty, denied or other text) | Completion gets `(nil, nil)` | One miss report per install (`deferred_miss`, no `click_id`) |
 | Later launches | No repeated deferred check | — |
 
 Routing from an installed app is primarily **Universal Links + Associated Domains**; the SDK adds JSON resolve, in-app destination, and measurement.
