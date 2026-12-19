@@ -2,11 +2,10 @@ import Foundation
 import XCTest
 @testable import Dashlink
 
-/// Records structured resolves and the headers passed with each request.
+/// Records structured resolves.
 final class RecordingJSONResolver: ResolveFetching {
     var responses: [[String: Any]] = []
     var requests: [URL] = []
-    var headers: [[String: String]] = []
 
     func fetch(_ url: URL, apiKey: String, completion: @escaping (Result<[String: String], Error>) -> Void) {
         completion(.success([:]))
@@ -15,11 +14,9 @@ final class RecordingJSONResolver: ResolveFetching {
     func fetchJSON(
         _ url: URL,
         apiKey: String,
-        headers: [String: String],
         completion: @escaping (Result<[String: Any], Error>) -> Void
     ) {
         requests.append(url)
-        self.headers.append(headers)
         let body = responses.isEmpty ? ["app_url": "https://example.com/item/1"] : responses.removeFirst()
         completion(.success(body))
     }
@@ -228,34 +225,34 @@ final class Phase1ParityTests: XCTestCase {
             ["app_url": "https://example.com/2", "params": ["k": "v2"]],
         ]
         let dl = makeSDK(resolver)
-        XCTAssertNil(dl.getFirstLink())
-        XCTAssertNil(dl.getLatestLink())
+        XCTAssertNil(dl.firstLink)
+        XCTAssertNil(dl.latestLink)
 
         let first = try XCTUnwrap(openUniversal(dl, "https://demo.dshl.in/One111"))
         XCTAssertFalse(first.isFirstOpen)
-        XCTAssertEqual(dl.getFirstLink(), first)
-        XCTAssertEqual(dl.getLatestLink(), first)
+        XCTAssertEqual(dl.firstLink, first)
+        XCTAssertEqual(dl.latestLink, first)
 
         let second = try XCTUnwrap(openUniversal(dl, "https://demo.dshl.in/Two222"))
-        XCTAssertEqual(dl.getFirstLink(), first, "first link is written once")
-        XCTAssertEqual(dl.getFirstLink()?.deepLinkValue, "one 👋🏽")
-        XCTAssertEqual(dl.getLatestLink(), second)
+        XCTAssertEqual(dl.firstLink, first, "first link is written once")
+        XCTAssertEqual(dl.firstLink?.deepLinkValue, "one 👋🏽")
+        XCTAssertEqual(dl.latestLink, second)
 
         // New instance on the same storage, like an app restart.
         let relaunched = makeSDK(RecordingJSONResolver())
-        XCTAssertEqual(relaunched.getFirstLink(), first)
-        XCTAssertEqual(relaunched.getLatestLink(), second)
-        XCTAssertEqual(relaunched.getLatestLink()?.params, ["k": "v2"])
+        XCTAssertEqual(relaunched.firstLink, first)
+        XCTAssertEqual(relaunched.latestLink, second)
+        XCTAssertEqual(relaunched.latestLink?.params, ["k": "v2"])
 
         relaunched.clearStoredLinks()
-        XCTAssertNil(relaunched.getFirstLink())
-        XCTAssertNil(relaunched.getLatestLink())
+        XCTAssertNil(relaunched.firstLink)
+        XCTAssertNil(relaunched.latestLink)
         XCTAssertNil(defaults.data(forKey: LinkStore.firstLinkKey))
         XCTAssertNil(defaults.data(forKey: LinkStore.latestLinkKey))
 
         resolver.responses = [["app_url": "https://example.com/3"]]
         let third = try XCTUnwrap(openUniversal(dl, "https://demo.dshl.in/Three3"))
-        XCTAssertEqual(dl.getFirstLink(), third, "after clear the next resolve fills first again")
+        XCTAssertEqual(dl.firstLink, third, "after clear the next resolve fills first again")
     }
 
     func testDeferredResolveStoresFirstOpenLink() throws {
@@ -266,8 +263,8 @@ final class Phase1ParityTests: XCTestCase {
         XCTAssertTrue(link.isFirstOpen)
         XCTAssertTrue(link.isDeferred)
         XCTAssertEqual(link.utmTerm, "t")
-        XCTAssertEqual(dl.getFirstLink(), link)
-        XCTAssertTrue(try XCTUnwrap(dl.getLatestLink()).isFirstOpen)
+        XCTAssertEqual(dl.firstLink, link)
+        XCTAssertTrue(try XCTUnwrap(dl.latestLink).isFirstOpen)
     }
 
     func testFailedResolveDoesNotStore() {
@@ -275,111 +272,13 @@ final class Phase1ParityTests: XCTestCase {
         resolver.replies = [.status(404)]
         let dl = makeSDK(resolver)
         XCTAssertNil(openUniversal(dl, "https://demo.dshl.in/None00"))
-        XCTAssertNil(dl.getFirstLink())
-        XCTAssertNil(dl.getLatestLink())
+        XCTAssertNil(dl.firstLink)
+        XCTAssertNil(dl.latestLink)
     }
 
     func testStoredLinkKeysAreDedicated() {
         XCTAssertEqual(LinkStore.firstLinkKey, "ai.dashlink.sdk.firstLink")
         XCTAssertEqual(LinkStore.latestLinkKey, "ai.dashlink.sdk.latestLink")
-    }
-
-    // MARK: First-open signal headers
-
-    func testLanguageNormalization() {
-        XCTAssertEqual(FirstOpenSignals.normalizeLanguageTag("en-IN"), "en")
-        XCTAssertEqual(FirstOpenSignals.normalizeLanguageTag("HI_in"), "hi")
-        XCTAssertEqual(FirstOpenSignals.normalizeLanguageTag("fr-FR,fr;q=0.9"), "fr")
-        XCTAssertEqual(FirstOpenSignals.normalizeLanguageTag("iw"), "he")
-        XCTAssertEqual(FirstOpenSignals.normalizeLanguageTag("iw-IL"), "he")
-        XCTAssertEqual(FirstOpenSignals.normalizeLanguageTag("in"), "id")
-        XCTAssertEqual(FirstOpenSignals.normalizeLanguageTag("ji"), "yi")
-        XCTAssertEqual(FirstOpenSignals.normalizeLanguageTag(" pt-BR "), "pt")
-        XCTAssertNil(FirstOpenSignals.normalizeLanguageTag(nil))
-        XCTAssertNil(FirstOpenSignals.normalizeLanguageTag(""))
-        XCTAssertNil(FirstOpenSignals.normalizeLanguageTag("   "))
-        XCTAssertNil(FirstOpenSignals.normalizeLanguageTag("*"))
-    }
-
-    func testInstallAgeIsWholeMilliseconds() {
-        XCTAssertEqual(FirstOpenSignals.installAgeValue(0), "0")
-        XCTAssertEqual(FirstOpenSignals.installAgeValue(1_500), "1500")
-        XCTAssertEqual(FirstOpenSignals.installAgeValue(90_061_234), "90061234")
-        XCTAssertNil(FirstOpenSignals.installAgeValue(nil))
-        XCTAssertNil(FirstOpenSignals.installAgeValue(-1))
-    }
-
-    func testHeaderConditions() {
-        let both = FirstOpenSignals.buildHeaders(
-            firstOpen: true, clickId: "cid", probabilisticMatchingEnabled: true,
-            languageTag: "de-DE", elapsedSinceInstallMs: 4_321
-        )
-        XCTAssertEqual(both, ["Accept-Language": "de", "X-DL-Install-Age": "4321"])
-
-        XCTAssertEqual(FirstOpenSignals.buildHeaders(
-            firstOpen: false, clickId: "cid", probabilisticMatchingEnabled: true,
-            languageTag: "de", elapsedSinceInstallMs: 1), [:])
-        XCTAssertEqual(FirstOpenSignals.buildHeaders(
-            firstOpen: true, clickId: nil, probabilisticMatchingEnabled: true,
-            languageTag: "de", elapsedSinceInstallMs: 1), [:])
-        XCTAssertEqual(FirstOpenSignals.buildHeaders(
-            firstOpen: true, clickId: "", probabilisticMatchingEnabled: true,
-            languageTag: "de", elapsedSinceInstallMs: 1), [:])
-        XCTAssertEqual(FirstOpenSignals.buildHeaders(
-            firstOpen: true, clickId: "cid", probabilisticMatchingEnabled: false,
-            languageTag: "de", elapsedSinceInstallMs: 1), [:])
-
-        XCTAssertEqual(FirstOpenSignals.buildHeaders(
-            firstOpen: true, clickId: "cid", probabilisticMatchingEnabled: true,
-            languageTag: "*", elapsedSinceInstallMs: 7), ["X-DL-Install-Age": "7"])
-        XCTAssertEqual(FirstOpenSignals.buildHeaders(
-            firstOpen: true, clickId: "cid", probabilisticMatchingEnabled: true,
-            languageTag: "de", elapsedSinceInstallMs: -5), ["Accept-Language": "de"])
-        XCTAssertEqual(FirstOpenSignals.buildHeaders(
-            firstOpen: true, clickId: "cid", probabilisticMatchingEnabled: true,
-            languageTag: "de", elapsedSinceInstallMs: nil), ["Accept-Language": "de"])
-    }
-
-    func testDeferredResolveSendsHeadersAndOptOutOmitsThem() {
-        let resolver = RecordingJSONResolver()
-        let dl = makeSDK(resolver, pasteboard: FakePasteboard("https://demo.dshl.in/Ab12Cd?dl_cid=cid-1"))
-        dl.languageTagProvider = { "iw-IL" }
-        dl.installAgeProvider = { 12_345 }
-        XCTAssertTrue(dl.isProbabilisticMatchingEnabled(), "default is true")
-        XCTAssertNotNil(deferred(dl))
-        XCTAssertEqual(resolver.headers.first, ["Accept-Language": "he", "X-DL-Install-Age": "12345"])
-
-        // Opt out, persisted, on a fresh install state.
-        defaults.set(false, forKey: "ai.dashlink.sdk.deferredChecked")
-        let retryPasteboard = FakePasteboard("https://demo.dshl.in/Ab12Cd?dl_cid=cid-1")
-        let dl2 = makeSDK(resolver, pasteboard: retryPasteboard)
-        dl2.languageTagProvider = { "iw-IL" }
-        dl2.installAgeProvider = { 12_345 }
-        dl2.setProbabilisticMatchingEnabled(false)
-        XCTAssertFalse(makeSDK(resolver).isProbabilisticMatchingEnabled())
-        XCTAssertNotNil(deferred(dl2))
-        XCTAssertEqual(resolver.headers.last, [:])
-
-        dl.setProbabilisticMatchingEnabled(true)
-        XCTAssertTrue(dl.isProbabilisticMatchingEnabled())
-    }
-
-    func testDeferredResolveWithoutClickIdSendsNoHeaders() {
-        let resolver = RecordingJSONResolver()
-        let dl = makeSDK(resolver, pasteboard: FakePasteboard("https://demo.dshl.in/Ab12Cd"))
-        dl.languageTagProvider = { "en-US" }
-        dl.installAgeProvider = { 10 }
-        XCTAssertNotNil(deferred(dl))
-        XCTAssertEqual(resolver.headers.first, [:])
-    }
-
-    func testUniversalLinkResolveSendsNoHeaders() {
-        let resolver = RecordingJSONResolver()
-        let dl = makeSDK(resolver)
-        dl.languageTagProvider = { "en-US" }
-        dl.installAgeProvider = { 10 }
-        XCTAssertNotNil(openUniversal(dl, "https://demo.dshl.in/Ab12Cd?dl_cid=cid-1"))
-        XCTAssertEqual(resolver.headers.first, [:])
     }
 
     // MARK: F1-12 continuity
@@ -408,7 +307,6 @@ final class Phase1ParityTests: XCTestCase {
         // Resolving and storing links, and clearing them, never resets the flag.
         _ = openUniversal(upgraded, "https://demo.dshl.in/Live11")
         upgraded.clearStoredLinks()
-        upgraded.setProbabilisticMatchingEnabled(false)
         XCTAssertTrue(defaults.bool(forKey: "ai.dashlink.sdk.deferredChecked"))
         _ = deferred(makeSDK(resolver, pasteboard: pasteboard))
         XCTAssertEqual(pasteboard.reads, 0)

@@ -4,11 +4,9 @@ protocol ResolveFetching {
     func fetch(_ url: URL, apiKey: String, completion: @escaping (Result<[String: String], Error>) -> Void)
 
     /// Structured resolve used by the SDK so a nested `params` object is preserved.
-    /// `headers` carries the optional first-open signal headers.
     func fetchJSON(
         _ url: URL,
         apiKey: String,
-        headers: [String: String],
         completion: @escaping (Result<[String: Any], Error>) -> Void
     )
 }
@@ -19,7 +17,6 @@ extension ResolveFetching {
     func fetchJSON(
         _ url: URL,
         apiKey: String,
-        headers: [String: String],
         completion: @escaping (Result<[String: Any], Error>) -> Void
     ) {
         fetch(url, apiKey: apiKey) { result in
@@ -57,7 +54,7 @@ struct ResolveClient: ResolveFetching, MissSending {
     var retryCount: Int = 1
 
     func fetch(_ url: URL, apiKey: String, completion: @escaping (Result<[String: String], Error>) -> Void) {
-        fetchJSON(url, apiKey: apiKey, headers: [:]) { result in
+        fetchJSON(url, apiKey: apiKey) { result in
             completion(result.map { Self.flatten($0) })
         }
     }
@@ -65,10 +62,9 @@ struct ResolveClient: ResolveFetching, MissSending {
     func fetchJSON(
         _ url: URL,
         apiKey: String,
-        headers: [String: String],
         completion: @escaping (Result<[String: Any], Error>) -> Void
     ) {
-        attempt(url, apiKey: apiKey, headers: headers, remaining: retryCount, completion: completion)
+        attempt(url, apiKey: apiKey, remaining: retryCount, completion: completion)
     }
 
     /// One-shot `deferred_miss` report. Fire-and-forget: the 204 is not read and nothing is retried.
@@ -88,7 +84,6 @@ struct ResolveClient: ResolveFetching, MissSending {
     private func attempt(
         _ url: URL,
         apiKey: String,
-        headers: [String: String],
         remaining: Int,
         completion: @escaping (Result<[String: Any], Error>) -> Void
     ) {
@@ -97,14 +92,11 @@ struct ResolveClient: ResolveFetching, MissSending {
         request.setValue("application/json", forHTTPHeaderField: "Accept")
         request.setValue("DashlinkiOS/\(DynamicLinks.sdkVersion)", forHTTPHeaderField: "User-Agent")
         request.setValue(apiKey, forHTTPHeaderField: "X-API-Key")
-        for (name, value) in headers {
-            request.setValue(value, forHTTPHeaderField: name)
-        }
         request.timeoutInterval = 8
         session.dataTask(with: request) { data, response, error in
             if let error {
                 if remaining > 0 {
-                    attempt(url, apiKey: apiKey, headers: headers, remaining: remaining - 1, completion: completion)
+                    attempt(url, apiKey: apiKey, remaining: remaining - 1, completion: completion)
                     return
                 }
                 completion(.failure(error))
@@ -113,7 +105,7 @@ struct ResolveClient: ResolveFetching, MissSending {
             let code = (response as? HTTPURLResponse)?.statusCode ?? 0
             guard (200...299).contains(code) else {
                 if remaining > 0 && !ResolveFailure.isPermanent(status: code) {
-                    attempt(url, apiKey: apiKey, headers: headers, remaining: remaining - 1, completion: completion)
+                    attempt(url, apiKey: apiKey, remaining: remaining - 1, completion: completion)
                     return
                 }
                 completion(.failure(DashlinkError.httpStatus(code)))

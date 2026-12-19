@@ -22,7 +22,7 @@ public struct PendingDynamicLink: Equatable, Sendable {
     // G1
     public let deepLinkValue: String?
     public let params: [String: String]
-    public let matchConfidence: Float?
+    public let matchConfidence: Double?
 
     /// Creates a resolved link. The seven fields added after `shortUrl` all have
     /// defaults, so every call written against SDK 1.0.x still compiles unchanged.
@@ -44,7 +44,7 @@ public struct PendingDynamicLink: Equatable, Sendable {
         isFirstOpen: Bool = false,
         deepLinkValue: String? = nil,
         params: [String: String] = [:],
-        matchConfidence: Float? = nil
+        matchConfidence: Double? = nil
     ) {
         self.appUrl = appUrl
         self.destinationUrl = destinationUrl
@@ -152,7 +152,7 @@ public struct PendingDynamicLink: Equatable, Sendable {
         obj["is_first_open"] = isFirstOpen
         if let deepLinkValue { obj["deep_link_value"] = deepLinkValue }
         obj["params"] = params
-        if let matchConfidence, matchConfidence.isFinite { obj["match_confidence"] = Double(matchConfidence) }
+        if let matchConfidence, matchConfidence.isFinite { obj["match_confidence"] = matchConfidence }
         return try? JSONSerialization.data(withJSONObject: obj, options: [.sortedKeys])
     }
 
@@ -177,15 +177,15 @@ public struct PendingDynamicLink: Equatable, Sendable {
         return false
     }
 
-    static func parseConfidence(_ raw: Any?) -> Float? {
+    static func parseConfidence(_ raw: Any?) -> Double? {
         guard let raw, !(raw is NSNull) else { return nil }
-        var value: Float?
+        var value: Double?
         if let n = raw as? NSNumber {
             // JSON `true`/`false` arrive as NSNumber on Apple platforms and as Bool on Linux.
             if type(of: n) == type(of: NSNumber(value: true)) { return nil }
-            value = n.floatValue
+            value = n.doubleValue
         } else if let s = raw as? String {
-            value = Float(s.trimmingCharacters(in: .whitespaces))
+            value = Double(s.trimmingCharacters(in: .whitespaces))
         }
         guard let value, value.isFinite else { return nil }
         return value
