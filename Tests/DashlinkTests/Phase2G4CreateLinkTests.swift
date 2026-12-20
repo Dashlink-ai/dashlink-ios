@@ -157,6 +157,32 @@ final class Phase2G4CreateLinkTests: XCTestCase {
         XCTAssertEqual(Set(obj.keys), ["destination_url"])
     }
 
+    func testTemplateOnlyOptionsOmitDestinationUrlAndSucceed() throws {
+        let options = CreateLinkOptions(templateId: "dlt_123")
+        XCTAssertNil(options.destinationUrl)
+        let obj = try XCTUnwrap(JSONSerialization.jsonObject(with: options.jsonBody()) as? [String: Any])
+        XCTAssertEqual(Set(obj.keys), ["template_id"])
+        XCTAssertNil(obj["destination_url"])
+        XCTAssertEqual(obj["template_id"] as? String, "dlt_123")
+
+        G4StubURLProtocol.handler = { [self] req, _ in (response(200, url: req.url!), okBody) }
+        guard case .success(let link) = run(makeSDK(), options) else { return XCTFail("expected success") }
+        XCTAssertEqual(link.backHalf, "Ab12Cd")
+        XCTAssertEqual(G4StubURLProtocol.recorded.count, 1)
+        let body = try XCTUnwrap(G4StubURLProtocol.recorded.first?.body)
+        let sent = try XCTUnwrap(JSONSerialization.jsonObject(with: body) as? [String: Any])
+        XCTAssertFalse(sent.keys.contains("destination_url"), "destination_url must be omitted when destinationUrl is nil")
+        XCTAssertEqual(sent["template_id"] as? String, "dlt_123")
+    }
+
+    func testNonOptionalDestinationUrlStaysSourceCompatible() throws {
+        let destination: URL = URL(string: "https://example.com/p/42")!
+        let options = CreateLinkOptions(destinationUrl: destination)
+        XCTAssertEqual(options.destinationUrl, destination)
+        let obj = try XCTUnwrap(JSONSerialization.jsonObject(with: options.jsonBody()) as? [String: Any])
+        XCTAssertEqual(obj["destination_url"] as? String, "https://example.com/p/42")
+    }
+
     func testRequestHeadersURLAndMethod() throws {
         G4StubURLProtocol.handler = { [self] req, _ in (response(200, url: req.url!), okBody) }
         _ = run(makeSDK(), basicOptions)
