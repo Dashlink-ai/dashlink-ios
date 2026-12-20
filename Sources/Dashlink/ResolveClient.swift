@@ -2,6 +2,31 @@ import Foundation
 
 protocol ResolveFetching {
     func fetch(_ url: URL, apiKey: String, completion: @escaping (Result<[String: String], Error>) -> Void)
+
+    /// Structured resolve used by the SDK so a nested `params` object is preserved.
+    func fetchJSON(
+        _ url: URL,
+        apiKey: String,
+        completion: @escaping (Result<[String: Any], Error>) -> Void
+    )
+}
+
+extension ResolveFetching {
+    /// Default for injected test doubles that only implement the flat fetch:
+    /// the flat string map is widened to a structured object.
+    func fetchJSON(
+        _ url: URL,
+        apiKey: String,
+        completion: @escaping (Result<[String: Any], Error>) -> Void
+    ) {
+        fetch(url, apiKey: apiKey) { result in
+            completion(result.map { fields in
+                var out: [String: Any] = [:]
+                for (key, value) in fields { out[key] = value }
+                return out
+            })
+        }
+    }
 }
 
 protocol MissSending {
@@ -29,6 +54,16 @@ struct ResolveClient: ResolveFetching, MissSending {
     var retryCount: Int = 1
 
     func fetch(_ url: URL, apiKey: String, completion: @escaping (Result<[String: String], Error>) -> Void) {
+        fetchJSON(url, apiKey: apiKey) { result in
+            completion(result.map { Self.flatten($0) })
+        }
+    }
+
+    func fetchJSON(
+        _ url: URL,
+        apiKey: String,
+        completion: @escaping (Result<[String: Any], Error>) -> Void
+    ) {
         attempt(url, apiKey: apiKey, remaining: retryCount, completion: completion)
     }
 
@@ -46,7 +81,12 @@ struct ResolveClient: ResolveFetching, MissSending {
         return request
     }
 
-    private func attempt(_ url: URL, apiKey: String, remaining: Int, completion: @escaping (Result<[String: String], Error>) -> Void) {
+    private func attempt(
+        _ url: URL,
+        apiKey: String,
+        remaining: Int,
+        completion: @escaping (Result<[String: Any], Error>) -> Void
+    ) {
         var request = URLRequest(url: url)
         request.httpMethod = "GET"
         request.setValue("application/json", forHTTPHeaderField: "Accept")
@@ -76,17 +116,27 @@ struct ResolveClient: ResolveFetching, MissSending {
                 return
             }
             do {
-                completion(.success(try Self.parse(data)))
+                completion(.success(try Self.parseJSON(data)))
             } catch {
                 completion(.failure(error))
             }
         }.resume()
     }
 
-    static func parse(_ data: Data) throws -> [String: String] {
+    /// Structured JSON object. Nested objects and arrays are kept as-is.
+    static func parseJSON(_ data: Data) throws -> [String: Any] {
         guard let obj = try JSONSerialization.jsonObject(with: data) as? [String: Any] else {
             throw DashlinkError.decode
         }
+        return obj
+    }
+
+    /// Legacy flat parse: every value is stringified.
+    static func parse(_ data: Data) throws -> [String: String] {
+        flatten(try parseJSON(data))
+    }
+
+    static func flatten(_ obj: [String: Any]) -> [String: String] {
         var out: [String: String] = [:]
         for (key, value) in obj {
             out[key] = String(describing: value)

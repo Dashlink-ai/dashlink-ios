@@ -6,7 +6,7 @@ On **first open after install** the SDK:
 
 1. Reads `UIPasteboard.general` once per install if `DashlinkPasteboardRetrievalEnabled` is not `NO`, and only when the pasteboard reports it holds text or a URL.
 2. Accepts the value only when it looks like this app’s Dynamic Link host.
-3. JSON-resolves `GET {short}?format=json&platform=ios&deferred=1&match=pasteboard&click_id=…&sdk=ios&sdk_version=1.0.3&first_open=1` with `X-API-Key: dlk_sdk_…`. A 401 means the key is missing, not a Dynamic Link key, revoked, or bound to another organization — no `deferred_open` is published.
+3. JSON-resolves `GET {short}?format=json&platform=ios&deferred=1&match=pasteboard&click_id=…&sdk=ios&sdk_version=1.1.0&first_open=1` with `X-API-Key: dlk_sdk_…`. A 401 means the key is missing, not a Dynamic Link key, revoked, or bound to another organization — no `deferred_open` is published.
 4. Returns `PendingDynamicLink` (`appUrl`, UTMs, `isDeferred=true`, `clickId`).
 5. Only after that resolve succeeds, **clears** the pasteboard value (if it still holds the link that was read) and marks deferred consumed so a later launch does not re-fire.
 
@@ -44,7 +44,7 @@ Default is YES. Turning this off means deferred cannot run.
 An empty pasteboard, denied paste, foreign text, or a URL that is not this app’s Dynamic Link host is a miss. Deferred is marked consumed, the completion gets `(nil, nil)`, and the SDK sends exactly one miss report so the dashboard can count it as `deferred_miss`:
 
 ```
-POST https://{first Dynamic Link host, else dshl.in}/_dl/deferred-miss?platform=ios&reason=pasteboard_empty&sdk=ios&sdk_version=1.0.3
+POST https://{first Dynamic Link host, else dshl.in}/_dl/deferred-miss?platform=ios&reason=pasteboard_empty&sdk=ios&sdk_version=1.1.0
 X-API-Key: dlk_sdk_…
 ```
 

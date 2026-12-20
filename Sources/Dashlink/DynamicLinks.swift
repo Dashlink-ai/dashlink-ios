@@ -14,7 +14,7 @@ import Foundation
 /// ```
 public final class DynamicLinks: @unchecked Sendable {
     public static let shared = DynamicLinks()
-    public static let sdkVersion = "1.0.3"
+    public static let sdkVersion = "1.1.0"
     static let apiKeyDefaultsKey = "ai.dashlink.sdk.apiKey"
 
     /// Deferred retry cap: 3 attempts or 72 hours from the first attempt, whichever comes first.
@@ -30,6 +30,7 @@ public final class DynamicLinks: @unchecked Sendable {
 
     private let defaults: UserDefaults
     private let resolve: ResolveFetching
+    private let linkStore: LinkStore
     private let missSender: MissSending
     private let now: () -> Date
     private var pasteboard: PasteboardReading
@@ -92,6 +93,27 @@ public final class DynamicLinks: @unchecked Sendable {
         self.missSender = missSender
         self.pasteboard = pasteboard
         self.now = now
+        self.linkStore = LinkStore(defaults: defaults)
+    }
+
+    // MARK: Stored links (G2)
+
+    /// The first non-null link resolved on this install, kept across app
+    /// restarts, or `nil` if none has been resolved (or since `clearStoredLinks()`).
+    public var firstLink: PendingDynamicLink? {
+        linkStore.firstLink()
+    }
+
+    /// The most recent non-null link resolved on this install, kept across app
+    /// restarts, or `nil` if none has been resolved (or since `clearStoredLinks()`).
+    public var latestLink: PendingDynamicLink? {
+        linkStore.latestLink()
+    }
+
+    /// Clears the locally stored first and latest links. Both getters return
+    /// `nil` afterwards; the next non-null resolve fills both again.
+    public func clearStoredLinks() {
+        linkStore.clear()
     }
 
     /// Live Universal Link tap. JSON-resolves with `deferred=0&match=direct`.
@@ -184,13 +206,15 @@ public final class DynamicLinks: @unchecked Sendable {
                 sdkVersion: DynamicLinks.sdkVersion,
                 firstOpen: true
             )
-            self.resolve.fetch(request, apiKey: key) { result in
+            self.resolve.fetchJSON(request, apiKey: key) { result in
                 self.queue.async {
                     self.deferredInFlight = false
                     switch result {
-                    case .success(let fields):
+                    case .success(let json):
                         self.settleDeferred()
-                        self.finish(completion, PendingDynamicLink.from(fields: fields, shortUrl: url), nil)
+                        let pending = PendingDynamicLink.from(json: json, shortUrl: url, isFirstOpen: true)
+                        self.linkStore.record(pending)
+                        self.finish(completion, pending, nil)
                     case .failure(let error):
                         if ResolveFailure.isPermanent(error)
                             || attempts + 1 >= Self.maxDeferredAttempts
@@ -262,10 +286,11 @@ public final class DynamicLinks: @unchecked Sendable {
             DispatchQueue.main.async { completion(nil, error) }
             return
         }
-        resolve.fetch(request, apiKey: key) { result in
+        resolve.fetchJSON(request, apiKey: key) { result in
             switch result {
-            case .success(let fields):
-                let pending = PendingDynamicLink.from(fields: fields, shortUrl: url)
+            case .success(let json):
+                let pending = PendingDynamicLink.from(json: json, shortUrl: url, isFirstOpen: firstOpen)
+                self.linkStore.record(pending)
                 DispatchQueue.main.async { completion(pending, nil) }
             case .failure(let error):
                 DispatchQueue.main.async { completion(nil, error) }

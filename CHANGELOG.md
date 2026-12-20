@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+## 1.1.0
+
+- Structured JSON resolve: `PendingDynamicLink` adds `utmTerm`, `utmContent`, `utmId`, `isFirstOpen`, `deepLinkValue`, `params` (custom key/value data, default `[:]`) and `matchConfidence` (`Double?`). The new initializer parameters are appended with defaults, so 1.0.x call sites compile unchanged. The legacy `from(fields:shortUrl:)` parser is kept.
+- Nested `params` from the JSON resolve response is preserved; missing fields from an older edge default to `nil`, `[:]` or `false`. Unicode and emoji round-trip through resolve and storage.
+- Stored links: `DynamicLinks.shared.firstLink` (first successfully resolved link, written once), `latestLink` (updated on every successful resolve) and `clearStoredLinks()`.
+- Upgrade continuity: an install that already completed the deferred check on 1.0.2/1.0.3 keeps `ai.dashlink.sdk.deferredChecked` and does not read the pasteboard or resolve again after upgrading.
+
 ## 1.0.3
 
 - Deferred check consumes the pasteboard link only after success. A 4xx other than 408 or 429 is permanent (consumed, not retried). 408, 429, 5xx, timeouts and network errors are retried on the next launch with the saved URL, without reading the pasteboard again, up to 3 attempts or 72 hours from the first attempt. The attempt is counted before the request. A second call while a check runs returns `(nil, nil)`. The pasteboard is pre-checked with `hasStrings` / `hasURLs` before the single read.
