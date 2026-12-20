@@ -32,6 +32,7 @@ public final class DynamicLinks: @unchecked Sendable {
     private let resolve: ResolveFetching
     private let linkStore: LinkStore
     private let missSender: MissSending
+    private let validator: IntegrationValidator
     private let now: () -> Date
     private var pasteboard: PasteboardReading
     private let queue = DispatchQueue(label: "ai.dashlink.sdk")
@@ -42,12 +43,30 @@ public final class DynamicLinks: @unchecked Sendable {
     private var openedByLink = false
 
     /// Hosts treated as Dynamic Link domains. Empty means any https URL with a back-half.
-    public var dynamicLinkHosts: Set<String> = []
+    public var dynamicLinkHosts: Set<String> = [] {
+        didSet {
+            let sorted = LinkParser.normalizedHosts(dynamicLinkHosts)
+            DashlinkLogger.info("hosts set count=\(sorted.count) hosts=\(sorted.joined(separator: ","))")
+        }
+    }
 
     private var apiKey: String?
 
     /// Override in tests. Production reads `DashlinkPasteboardRetrievalEnabled` from Info.plist.
     var pasteboardRetrievalEnabled: () -> Bool = { PasteboardGate.enabled() }
+
+    // MARK: Logging (G3)
+
+    /// Enables or disables SDK diagnostic logging. Off (`.none`) by default.
+    public static func enableLogging(_ level: LogLevel = .debug) {
+        DashlinkLogger.level = level
+    }
+
+    /// Optional callback invoked with every emitted Dashlink log line when logging is enabled.
+    public static var logHandler: ((LogLevel, String) -> Void)? {
+        get { DashlinkLogger.handler }
+        set { DashlinkLogger.handler = newValue }
+    }
 
     /// Persist a Dynamic Link API key (`dlk_sdk_…`) before any resolve.
     public static func configure(apiKey: String) {
@@ -55,9 +74,21 @@ public final class DynamicLinks: @unchecked Sendable {
             let key = try normalizeSdkApiKey(apiKey)
             shared.apiKey = key
             UserDefaults.standard.set(key, forKey: apiKeyDefaultsKey)
+            DashlinkLogger.info("configure key=\(DashlinkLogger.maskAPIKey(key))")
         } catch {
+            DashlinkLogger.error("configure failed: invalid API key prefix")
             preconditionFailure("DynamicLinks.configure requires a Dynamic Link API key (prefix dlk_sdk_)")
         }
+    }
+
+    func currentRawAPIKey() -> String? {
+        if let apiKey, !apiKey.isEmpty {
+            return apiKey
+        }
+        if let stored = defaults.string(forKey: Self.apiKeyDefaultsKey), !stored.isEmpty {
+            return stored
+        }
+        return nil
     }
 
     func requireAPIKey() throws -> String {
@@ -86,12 +117,15 @@ public final class DynamicLinks: @unchecked Sendable {
         resolve: ResolveFetching = ResolveClient(),
         missSender: MissSending = ResolveClient(),
         pasteboard: PasteboardReading = SystemPasteboard(),
+        validationSession: URLSession = .shared,
+        bundleIdentifier: @escaping () -> String? = { Bundle.main.bundleIdentifier },
         now: @escaping () -> Date = Date.init
     ) {
         self.defaults = defaults
         self.resolve = resolve
         self.missSender = missSender
         self.pasteboard = pasteboard
+        self.validator = IntegrationValidator(session: validationSession, bundleIdentifier: bundleIdentifier)
         self.now = now
         self.linkStore = LinkStore(defaults: defaults)
     }
@@ -116,9 +150,23 @@ public final class DynamicLinks: @unchecked Sendable {
         linkStore.clear()
     }
 
+    // MARK: Diagnostics (G3)
+
+    /// Debug aid that checks SDK configuration, Universal Links association, and
+    /// server-side key status. Does not publish analytics (`app_open` / `deferred_open`).
+    /// Intended for debug builds only.
+    public func validateIntegration(completion: @escaping (ValidationReport) -> Void) {
+        validator.validate(
+            rawAPIKey: currentRawAPIKey(),
+            hosts: dynamicLinkHosts,
+            completion: completion
+        )
+    }
+
     /// Live Universal Link tap. JSON-resolves with `deferred=0&match=direct`.
     public func handleUniversalLink(_ url: URL, completion: @escaping Completion) {
         guard LinkParser.isDynamicLink(url, hosts: dynamicLinkHosts) else {
+            DashlinkLogger.debug("handleUniversalLink rejected non-dynamic URL host=\(url.host ?? "-")")
             DispatchQueue.main.async { completion(nil, DashlinkError.invalidURL) }
             return
         }
@@ -148,11 +196,14 @@ public final class DynamicLinks: @unchecked Sendable {
     /// pasteboard (deferred then cannot run).
     public func performDeferredCheckIfNeeded(completion: @escaping Completion = { _, _ in }) {
         queue.async {
-            if self.defaults.bool(forKey: self.consumedKey) || self.deferredInFlight {
+            let alreadyConsumed = self.defaults.bool(forKey: self.consumedKey)
+            if alreadyConsumed || self.deferredInFlight {
+                DashlinkLogger.debug("deferred skip reason=\(alreadyConsumed ? "consumed" : "in_flight")")
                 self.finish(completion, nil, nil)
                 return
             }
             guard self.pasteboardRetrievalEnabled() else {
+                DashlinkLogger.info("deferred path=none reason=pasteboard_disabled")
                 self.markConsumed()
                 self.finish(completion, nil, nil)
                 return
@@ -161,17 +212,20 @@ public final class DynamicLinks: @unchecked Sendable {
             let url: URL
             if let stored = self.defaults.string(forKey: Self.pendingURLKey), let saved = URL(string: stored) {
                 // Retry: never read the pasteboard a second time.
+                DashlinkLogger.info("deferred path=pasteboard source=saved_pending")
                 url = saved
             } else {
                 let raw = self.pasteboard.hasStrings ? self.pasteboard.string : nil
                 guard let raw,
                       let found = LinkParser.httpsURL(in: raw),
                       LinkParser.isDynamicLink(found, hosts: self.dynamicLinkHosts) else {
+                    DashlinkLogger.info("deferred path=none reason=pasteboard_empty")
                     self.markConsumed()
                     self.reportMiss(reason: Self.missReasonPasteboardEmpty)
                     self.finish(completion, nil, nil)
                     return
                 }
+                DashlinkLogger.info("deferred path=pasteboard host=\(found.host ?? "-")")
                 url = found
                 self.defaults.set(found.absoluteString, forKey: Self.pendingURLKey)
                 self.defaults.set(self.pasteboard.changeCount, forKey: Self.pendingChangeCountKey)
@@ -181,6 +235,7 @@ public final class DynamicLinks: @unchecked Sendable {
             let attempts = self.defaults.integer(forKey: Self.attemptsKey)
             let firstAttemptAt = (self.defaults.object(forKey: Self.firstAttemptKey) as? Date) ?? self.now()
             if attempts >= Self.maxDeferredAttempts || self.windowExpired(since: firstAttemptAt) {
+                DashlinkLogger.info("deferred consume reason=cap_or_window_expired attempts=\(attempts)")
                 self.settleDeferred()
                 self.finish(completion, nil, nil)
                 return
@@ -190,6 +245,7 @@ public final class DynamicLinks: @unchecked Sendable {
             do {
                 key = try self.requireAPIKey()
             } catch {
+                DashlinkLogger.error("deferred resolve aborted: \(error.localizedDescription)")
                 self.finish(completion, nil, error)
                 return
             }
@@ -197,29 +253,43 @@ public final class DynamicLinks: @unchecked Sendable {
             // Counted before the call so a crash mid-request still uses up an attempt.
             self.defaults.set(attempts + 1, forKey: Self.attemptsKey)
             self.deferredInFlight = true
+            let clickId = LinkParser.clickId(from: url)
             let request = LinkParser.withResolveQuery(
                 url,
                 platform: "ios",
                 deferred: true,
                 match: "pasteboard",
-                clickId: LinkParser.clickId(from: url),
+                clickId: clickId,
                 sdkVersion: DynamicLinks.sdkVersion,
                 firstOpen: true
             )
+            DashlinkLogger.debug("resolve start host=\(url.host ?? "-") deferred=true match=pasteboard click_id=\(clickId ?? "none") attempt=\(attempts + 1)")
             self.resolve.fetchJSON(request, apiKey: key) { result in
                 self.queue.async {
                     self.deferredInFlight = false
                     switch result {
                     case .success(let json):
-                        self.settleDeferred()
                         let pending = PendingDynamicLink.from(json: json, shortUrl: url, isFirstOpen: true)
+                        DashlinkLogger.info("resolve finish status=200 outcome=\(pending.outcome ?? "none") match_type=\(pending.matchType ?? "none") click_id=\(pending.clickId ?? "none")")
+                        DashlinkLogger.info("deferred consume reason=resolved attempt=\(attempts + 1)")
+                        self.settleDeferred()
                         self.linkStore.record(pending)
                         self.finish(completion, pending, nil)
                     case .failure(let error):
+                        let statusCode: Int
+                        if case DashlinkError.httpStatus(let code) = error {
+                            statusCode = code
+                        } else {
+                            statusCode = 0
+                        }
+                        DashlinkLogger.error("resolve finish status=\(statusCode) outcome=error match_type=pasteboard click_id=\(clickId ?? "none") error=\(error.localizedDescription)")
                         if ResolveFailure.isPermanent(error)
                             || attempts + 1 >= Self.maxDeferredAttempts
                             || self.windowExpired(since: firstAttemptAt) {
+                            DashlinkLogger.info("deferred consume reason=permanent_or_cap attempt=\(attempts + 1)")
                             self.settleDeferred()
+                        } else {
+                            DashlinkLogger.info("deferred retry scheduled attempt=\(attempts + 1)/\(Self.maxDeferredAttempts)")
                         }
                         self.finish(completion, nil, error)
                     }
@@ -283,16 +353,26 @@ public final class DynamicLinks: @unchecked Sendable {
         do {
             key = try requireAPIKey()
         } catch {
+            DashlinkLogger.error("resolve aborted: \(error.localizedDescription)")
             DispatchQueue.main.async { completion(nil, error) }
             return
         }
+        DashlinkLogger.debug("resolve start host=\(url.host ?? "-") deferred=\(deferred) match=\(match) click_id=\(clickId ?? "none")")
         resolve.fetchJSON(request, apiKey: key) { result in
             switch result {
             case .success(let json):
                 let pending = PendingDynamicLink.from(json: json, shortUrl: url, isFirstOpen: firstOpen)
+                DashlinkLogger.info("resolve finish status=200 outcome=\(pending.outcome ?? "none") match_type=\(pending.matchType ?? "none") click_id=\(pending.clickId ?? "none")")
                 self.linkStore.record(pending)
                 DispatchQueue.main.async { completion(pending, nil) }
             case .failure(let error):
+                let statusCode: Int
+                if case DashlinkError.httpStatus(let code) = error {
+                    statusCode = code
+                } else {
+                    statusCode = 0
+                }
+                DashlinkLogger.error("resolve finish status=\(statusCode) outcome=error match_type=\(match) click_id=\(clickId ?? "none") error=\(error.localizedDescription)")
                 DispatchQueue.main.async { completion(nil, error) }
             }
         }
