@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Phase 2 G4: `DynamicLinks.createLink(_:completion:)` and `async throws` overload call `POST /api/v1/sdk/create_link` with the configured `dlk_sdk_` key (`X-API-Key`) and a per-call `Idempotency-Key` reused on up to 2 retries (1 s, then 3 s) of network errors and 5xx. `CreateLinkOptions` and `CreatedLink` follow the server contract. `DashlinkError` adds typed cases for 401, 402, 403, 422 and 429 (with parsed `Retry-After`) and `network`; `subscription_required` and other validation codes arrive as `.apiError(status:code:message:)`. `DynamicLinks.setApiBaseUrl(_:)` overrides the API base URL (testing/staging only).
+- Docs: `logHandler` runs on a background serial queue; dispatch UI updates to the main queue.
+
 ## 1.1.0
 
 - Structured JSON resolve: `PendingDynamicLink` adds `utmTerm`, `utmContent`, `utmId`, `isFirstOpen`, `deepLinkValue`, `params` (custom key/value data, default `[:]`) and `matchConfidence` (`Double?`). The new initializer parameters are appended with defaults, so 1.0.x call sites compile unchanged. The legacy `from(fields:shortUrl:)` parser is kept.

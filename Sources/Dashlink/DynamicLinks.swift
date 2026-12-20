@@ -33,6 +33,7 @@ public final class DynamicLinks: @unchecked Sendable {
     private let linkStore: LinkStore
     private let missSender: MissSending
     private let validator: IntegrationValidator
+    let createLinkClient: CreateLinkClient
     private let now: () -> Date
     private var pasteboard: PasteboardReading
     private let queue = DispatchQueue(label: "ai.dashlink.sdk")
@@ -63,6 +64,11 @@ public final class DynamicLinks: @unchecked Sendable {
     }
 
     /// Optional callback invoked with every emitted Dashlink log line when logging is enabled.
+    ///
+    /// The handler runs on a dedicated background serial queue
+    /// (`com.dashlink.sdk.logHandler`), never on the main thread, so a slow or blocking
+    /// handler cannot stall resolve. Dispatch any UI updates made inside the handler to
+    /// the main queue.
     public static var logHandler: ((LogLevel, String) -> Void)? {
         get { DashlinkLogger.handler }
         set { DashlinkLogger.handler = newValue }
@@ -118,6 +124,7 @@ public final class DynamicLinks: @unchecked Sendable {
         missSender: MissSending = ResolveClient(),
         pasteboard: PasteboardReading = SystemPasteboard(),
         validationSession: URLSession = .shared,
+        createLinkSession: URLSession = .shared,
         bundleIdentifier: @escaping () -> String? = { Bundle.main.bundleIdentifier },
         now: @escaping () -> Date = Date.init
     ) {
@@ -126,6 +133,7 @@ public final class DynamicLinks: @unchecked Sendable {
         self.missSender = missSender
         self.pasteboard = pasteboard
         self.validator = IntegrationValidator(session: validationSession, bundleIdentifier: bundleIdentifier)
+        self.createLinkClient = CreateLinkClient(session: createLinkSession)
         self.now = now
         self.linkStore = LinkStore(defaults: defaults)
     }
