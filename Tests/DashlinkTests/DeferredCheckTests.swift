@@ -362,7 +362,7 @@ final class DeferredCheckTests: XCTestCase {
 
     func testMissUrlContract() {
         let url = LinkParser.deferredMissURL(hosts: ["brand.dshl.in"], reason: "pasteboard_empty", sdkVersion: DynamicLinks.sdkVersion)!
-        XCTAssertEqual(url.absoluteString, "https://brand.dshl.in/_dl/deferred-miss?platform=ios&reason=pasteboard_empty&sdk=ios&sdk_version=1.1.0")
+        XCTAssertEqual(url.absoluteString, "https://brand.dshl.in/_dl/deferred-miss?platform=ios&reason=pasteboard_empty&sdk=ios&sdk_version=1.2.0")
         let fallback = LinkParser.deferredMissURL(hosts: [], reason: "pasteboard_empty", sdkVersion: "1.0.3")!
         XCTAssertEqual(fallback.host, "dshl.in")
         XCTAssertNil(LinkParser.queryValue(fallback, "click_id"))

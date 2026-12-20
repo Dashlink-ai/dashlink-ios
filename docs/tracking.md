@@ -17,10 +17,10 @@ JSON query the SDK sends:
 - `match=direct|pasteboard`
 - `click_id`
 - `sdk=ios`
-- `sdk_version` (this library: `1.1.0`)
+- `sdk_version` (this library: `1.2.0`)
 - `first_open=0|1`
 
-Miss report (once per install, fire-and-forget, no body): `POST https://{first Dynamic Link host, else dshl.in}/_dl/deferred-miss?platform=ios&reason=pasteboard_empty&sdk=ios&sdk_version=1.1.0` with `X-API-Key`. No `click_id` and no device identifiers.
+Miss report (once per install, fire-and-forget, no body): `POST https://{first Dynamic Link host, else dshl.in}/_dl/deferred-miss?platform=ios&reason=pasteboard_empty&sdk=ios&sdk_version=1.2.0` with `X-API-Key`. No `click_id` and no device identifiers.
 
 JSON resolve sends `X-API-Key` (the Dynamic Link key). Outcomes publish only when that key’s organization matches the shortlink. Replay of the same `click_id` still returns `app_url` but does not publish a second `deferred_open`.
 

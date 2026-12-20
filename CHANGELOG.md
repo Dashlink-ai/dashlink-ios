@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+## 1.2.0
+
+- Phase 2 G3: `DynamicLinks.enableLogging(_:)` (off by default) and `DynamicLinks.logHandler` for SDK diagnostic logs (`logHandler` runs on a background serial queue), plus `DynamicLinks.validateIntegration(completion:)` which returns a `ValidationReport` of integration checks (API key, Dynamic Link hosts, associated domains / apple-app-site-association, server validation) with a status and fix for each.
 - Phase 2 G4: `DynamicLinks.createLink(_:completion:)` and `async throws` overload call `POST /api/v1/sdk/create_link` with the configured `dlk_sdk_` key (`X-API-Key`) and a per-call `Idempotency-Key` reused on up to 2 retries (1 s, then 3 s) of network errors and 5xx. `CreateLinkOptions` and `CreatedLink` follow the server contract. `DashlinkError` adds typed cases for 401, 402, 403, 422 and 429 (with parsed `Retry-After`) and `network`; `subscription_required` and other validation codes arrive as `.apiError(status:code:message:)`. `DynamicLinks.setApiBaseUrl(_:)` overrides the API base URL (testing/staging only).
 - Docs: `logHandler` runs on a background serial queue; dispatch UI updates to the main queue.
 
