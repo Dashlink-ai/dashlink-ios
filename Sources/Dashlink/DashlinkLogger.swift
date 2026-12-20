@@ -22,6 +22,12 @@ enum DashlinkLogger {
     private static var _level: LogLevel = .none
     private static var _handler: ((LogLevel, String) -> Void)?
 
+    /// Dedicated background serial queue for logHandler delivery. Log lines are emitted
+    /// on resolve, deferred-resolve and SDK serial-queue paths; delivering the user callback
+    /// here means a slow or blocking handler can never stall those paths (AC-G3-7), and the
+    /// serial queue keeps callbacks in emission order.
+    private static let handlerQueue = DispatchQueue(label: "com.dashlink.sdk.logHandler", qos: .utility)
+
     #if canImport(os)
     private static let osLog = OSLog(subsystem: "Dashlink", category: "Dashlink")
     #endif
@@ -89,7 +95,17 @@ enum DashlinkLogger {
         os_log("%{public}@", log: osLog, type: osType, line)
         #endif
 
-        currentHandler?(level, line)
+        if let currentHandler {
+            handlerQueue.async {
+                currentHandler(level, line)
+            }
+        }
+    }
+
+    /// Waits until all logHandler callbacks queued so far have been delivered.
+    /// Test helper only; must not be called from handlerQueue.
+    static func waitForPendingHandlerCallbacks() {
+        handlerQueue.sync {}
     }
 
     /// Masks an SDK API key so the full secret is never logged.

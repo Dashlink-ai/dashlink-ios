@@ -204,8 +204,10 @@ final class IntegrationValidator: @unchecked Sendable {
             }
         }
 
-        // Launch /_dl/validate checks in parallel when an API key is present
-        if let key = trimmedKey, !key.isEmpty {
+        // Launch /_dl/validate checks in parallel only when a well-formed dlk_sdk_ key is present.
+        // A missing or wrong-prefix key (e.g. a stale stored value) is reported by key.present;
+        // it is never sent to the server, so server.key stays "not run" (INFO).
+        if hasValidPrefixKey, let key = trimmedKey, !key.isEmpty {
             for host in probeHosts {
                 group.enter()
                 fetchServerValidate(host: host, apiKey: key) { result in
@@ -561,19 +563,20 @@ final class IntegrationValidator: @unchecked Sendable {
         hasValidPrefixKey: Bool,
         validateResults: [String: ServerValidateResult]
     ) -> ValidationCheck {
+        // Missing or wrong-prefix key: not run. key.present is the only FAIL for this fault (AC-G3-3).
         guard hasKey else {
             return ValidationCheck(
                 id: "server.key",
-                status: .fail,
-                message: "Skipped server key validation because no API key is configured.",
+                status: .info,
+                message: "Not run — fix key.present",
                 fix: "Call DynamicLinks.configure(apiKey:) with your dlk_sdk_ API key."
             )
         }
         if !hasValidPrefixKey {
             return ValidationCheck(
                 id: "server.key",
-                status: .fail,
-                message: "API key does not have the required dlk_sdk_ prefix for server validation.",
+                status: .info,
+                message: "Not run — fix key.present",
                 fix: "Configure a Dynamic Link SDK key starting with dlk_sdk_ via DynamicLinks.configure(apiKey:)."
             )
         }

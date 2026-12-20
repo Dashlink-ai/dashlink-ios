@@ -75,6 +75,8 @@ final class Phase2G3DiagnosticsTests: XCTestCase {
     private let testHost = "staging.dshl.in"
     private let testBundleID = "ai.dashlink.sample"
     private let fullSecretKey = "dlk_sdk_secret9876543210"
+    /// Released in tearDown so a deliberately blocking logHandler never holds the test run.
+    private var releaseBlockingHandler: (() -> Void)?
 
     override func setUp() {
         super.setUp()
@@ -89,6 +91,9 @@ final class Phase2G3DiagnosticsTests: XCTestCase {
     }
 
     override func tearDown() {
+        releaseBlockingHandler?()
+        releaseBlockingHandler = nil
+        DashlinkLogger.waitForPendingHandlerCallbacks()
         DynamicLinks.enableLogging(.none)
         DynamicLinks.logHandler = nil
         G3StubURLProtocol.reset()
@@ -224,6 +229,7 @@ final class Phase2G3DiagnosticsTests: XCTestCase {
         }
         wait(for: [exp], timeout: 5.0)
         _ = runValidation(sdk)
+        DashlinkLogger.waitForPendingHandlerCallbacks()
 
         lock.lock()
         let count = lines.count
@@ -265,6 +271,7 @@ final class Phase2G3DiagnosticsTests: XCTestCase {
         wait(for: [ulExp], timeout: 5.0)
 
         _ = runValidation(sdk)
+        DashlinkLogger.waitForPendingHandlerCallbacks()
 
         lock.lock()
         let captured = lines
@@ -308,6 +315,7 @@ final class Phase2G3DiagnosticsTests: XCTestCase {
 
         let sdk = makeSDK()
         _ = runValidation(sdk)
+        DashlinkLogger.waitForPendingHandlerCallbacks()
         XCTAssertTrue(levels.allSatisfy { $0 == .error })
     }
 
@@ -381,7 +389,15 @@ final class Phase2G3DiagnosticsTests: XCTestCase {
         XCTAssertFalse(r1.passed)
         XCTAssertEqual(check(r1, id: "key.present").status, .fail)
         XCTAssertFalse((check(r1, id: "key.present").fix ?? "").isEmpty)
+        assertServerKeyNotRunAndOnlyKeyPresentFails(r1)
+        XCTAssertFalse(
+            G3StubURLProtocol.recordedRequests.contains { $0.url?.path == "/_dl/validate" },
+            "Missing key must not be sent to /_dl/validate"
+        )
 
+        G3StubURLProtocol.reset()
+        stubHealthyEdge()
+        // Wrong-prefix key injected through the stored UserDefaults key (QA fault path).
         let badPrefixSDK = makeSDK(apiKey: "wrong_prefix_123456")
         let r2 = runValidation(badPrefixSDK)
         XCTAssertFalse(r2.passed)
@@ -389,6 +405,26 @@ final class Phase2G3DiagnosticsTests: XCTestCase {
         XCTAssertFalse((check(r2, id: "key.present").fix ?? "").isEmpty)
         XCTAssertEqual(check(r2, id: "hosts.set").status, .pass)
         XCTAssertEqual(check(r2, id: "association.file").status, .pass)
+        assertServerKeyNotRunAndOnlyKeyPresentFails(r2)
+        XCTAssertFalse(
+            G3StubURLProtocol.recordedRequests.contains { $0.url?.path == "/_dl/validate" },
+            "Wrong-prefix key must not be sent to /_dl/validate"
+        )
+    }
+
+    /// AC-G3-3: a missing / wrong-prefix key makes server.key "not run" (INFO, never FAIL),
+    /// and key.present is the only FAIL in the report.
+    private func assertServerKeyNotRunAndOnlyKeyPresentFails(
+        _ report: ValidationReport,
+        file: StaticString = #filePath,
+        line: UInt = #line
+    ) {
+        let serverKey = check(report, id: "server.key")
+        XCTAssertEqual(serverKey.status, .info, file: file, line: line)
+        XCTAssertNotEqual(serverKey.status, .fail, file: file, line: line)
+        XCTAssertTrue(serverKey.message.contains("key.present"), serverKey.message, file: file, line: line)
+        let failed = report.checks.filter { $0.status == .fail }.map { $0.id }
+        XCTAssertEqual(failed, ["key.present"], "0 false FAIL elsewhere", file: file, line: line)
     }
 
     func testEmptyHostsWarnsWhenServerFeaturesOffAndFailsWhenCreateEnabled() {
@@ -502,5 +538,73 @@ final class Phase2G3DiagnosticsTests: XCTestCase {
         XCTAssertTrue(serverKey.message.lowercased().contains("unsupported"))
         XCTAssertFalse((serverKey.fix ?? "").isEmpty)
         XCTAssertEqual(check(report, id: "network").status, .pass)
+    }
+
+    // MARK: AC-G3-7 — Blocking logHandler never stalls resolve
+
+    func testBlockingLogHandlerDoesNotStallResolveOrDeferredResolve() {
+        stubHealthyEdge()
+        // Gate stays closed until the test (or tearDown) opens it; once open it stays open,
+        // so every queued handler callback returns immediately afterwards.
+        let gate = DispatchSemaphore(value: 0)
+        let gateLock = NSLock()
+        var gateOpen = false
+        let openGate: () -> Void = {
+            gateLock.lock()
+            let wasOpen = gateOpen
+            gateOpen = true
+            gateLock.unlock()
+            if !wasOpen {
+                for _ in 0..<1000 { gate.signal() }
+            }
+        }
+        releaseBlockingHandler = openGate
+
+        let entered = expectation(description: "handler entered")
+        entered.assertForOverFulfill = false
+        let stateLock = NSLock()
+        var handlerCalls = 0
+        var handlerReturned = 0
+
+        DynamicLinks.enableLogging(.debug)
+        DynamicLinks.logHandler = { _, _ in
+            stateLock.lock(); handlerCalls += 1; stateLock.unlock()
+            entered.fulfill()
+            // Simulates a handler that blocks (bounded at 30 s so a regression cannot hang CI).
+            _ = gate.wait(timeout: .now() + 30)
+            stateLock.lock(); handlerReturned += 1; stateLock.unlock()
+        }
+
+        let sdk = makeSDK(pasteboard: G3MockPasteboard())
+
+        let started = Date()
+        let ulExp = expectation(description: "universal link resolve")
+        sdk.handleUniversalLink(URL(string: "https://staging.dshl.in/Ab12Cd?dl_cid=clk_abc123")!) { link, err in
+            XCTAssertNotNil(link)
+            XCTAssertNil(err)
+            ulExp.fulfill()
+        }
+        wait(for: [ulExp], timeout: 5.0)
+        XCTAssertLessThan(Date().timeIntervalSince(started), 5.0, "Resolve must not wait on a blocking logHandler")
+
+        let defStarted = Date()
+        let defExp = expectation(description: "deferred check")
+        sdk.performDeferredCheckIfNeeded { _, _ in defExp.fulfill() }
+        wait(for: [defExp], timeout: 5.0)
+        XCTAssertLessThan(Date().timeIntervalSince(defStarted), 5.0, "Deferred resolve must not wait on a blocking logHandler")
+
+        // The handler really was invoked and is still blocked while resolve completed.
+        wait(for: [entered], timeout: 5.0)
+        stateLock.lock()
+        XCTAssertGreaterThan(handlerCalls, 0)
+        XCTAssertEqual(handlerReturned, 0, "Handler should still be blocked")
+        stateLock.unlock()
+
+        openGate()
+        releaseBlockingHandler = nil
+        DashlinkLogger.waitForPendingHandlerCallbacks()
+        stateLock.lock()
+        XCTAssertEqual(handlerReturned, handlerCalls, "Queued callbacks are delivered in order once unblocked")
+        stateLock.unlock()
     }
 }
