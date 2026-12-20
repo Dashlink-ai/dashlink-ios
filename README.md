@@ -46,14 +46,14 @@ Canonical, in-depth content lives on Mintlify. The [`docs/`](docs/) folder here 
 
 **Xcode:** File → Add Package Dependencies →
 
-`https://github.com/Dashlink-ai/dashlink-ios.git` (from **1.1.0**)
+`https://github.com/Dashlink-ai/dashlink-ios.git` (from **1.2.0**)
 
 Add the **Dashlink** product to your app target.
 
 **Package.swift:**
 
 ```swift
-.package(url: "https://github.com/Dashlink-ai/dashlink-ios.git", from: "1.1.0")
+.package(url: "https://github.com/Dashlink-ai/dashlink-ios.git", from: "1.2.0")
 ```
 
 ### CocoaPods
@@ -61,10 +61,10 @@ Add the **Dashlink** product to your app target.
 CocoaPods **Trunk** no longer accepts new pods (read-only since December 2026). Install from the **Git tag** instead:
 
 ```ruby
-pod 'Dashlink', :git => 'https://github.com/Dashlink-ai/dashlink-ios.git', :tag => '1.1.0'
+pod 'Dashlink', :git => 'https://github.com/Dashlink-ai/dashlink-ios.git', :tag => '1.2.0'
 ```
 
-If the pod is later listed on Trunk (legacy pod), you can use `pod 'Dashlink', '~> 1.1.0'`.
+If the pod is later listed on Trunk (legacy pod), you can use `pod 'Dashlink', '~> 1.2.0'`.
 
 ## Quick start
 

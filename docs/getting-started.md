@@ -14,15 +14,15 @@ DynamicLinks.configure(apiKey: "dlk_sdk_…")
 
 ## 2. Add the package
 
-Xcode → File → Add Package Dependencies → `https://github.com/Dashlink-ai/dashlink-ios.git` from `1.1.0`.
+Xcode → File → Add Package Dependencies → `https://github.com/Dashlink-ai/dashlink-ios.git` from `1.2.0`.
 
 Or in `Package.swift`:
 
 ```swift
-.package(url: "https://github.com/Dashlink-ai/dashlink-ios.git", from: "1.1.0")
+.package(url: "https://github.com/Dashlink-ai/dashlink-ios.git", from: "1.2.0")
 ```
 
-CocoaPods (from Git tag): `pod 'Dashlink', :git => 'https://github.com/Dashlink-ai/dashlink-ios.git', :tag => '1.1.0'`.
+CocoaPods (from Git tag): `pod 'Dashlink', :git => 'https://github.com/Dashlink-ai/dashlink-ios.git', :tag => '1.2.0'`.
 
 ## 3. Declare the Dynamic Link host
 

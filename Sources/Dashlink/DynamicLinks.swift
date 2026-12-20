@@ -14,7 +14,7 @@ import Foundation
 /// ```
 public final class DynamicLinks: @unchecked Sendable {
     public static let shared = DynamicLinks()
-    public static let sdkVersion = "1.1.0"
+    public static let sdkVersion = "1.2.0"
     static let apiKeyDefaultsKey = "ai.dashlink.sdk.apiKey"
 
     /// Deferred retry cap: 3 attempts or 72 hours from the first attempt, whichever comes first.
