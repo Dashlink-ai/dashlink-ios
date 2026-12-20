@@ -122,6 +122,20 @@ Optional **Info.plist** — disable pasteboard-based deferred deep linking:
 
 Default is `YES`. iOS 14+ may show an Allow Paste prompt on first open when deferred deep linking runs.
 
+## Diagnostics logging
+
+```swift
+DynamicLinks.enableLogging(.debug)
+DynamicLinks.logHandler = { level, line in
+    // Runs on a background serial queue, not the main thread.
+    DispatchQueue.main.async {
+        // Update UI here
+    }
+}
+```
+
+`logHandler` is invoked on a dedicated background serial queue (`com.dashlink.sdk.logHandler`), so a slow handler cannot stall link resolve. Dispatch any UI updates made inside the handler to the main queue. Log lines never contain the full API key.
+
 ## What the SDK does
 
 | Scenario | Deep linking | Attribution |

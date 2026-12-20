@@ -96,6 +96,7 @@ struct ResolveClient: ResolveFetching, MissSending {
         session.dataTask(with: request) { data, response, error in
             if let error {
                 if remaining > 0 {
+                    DashlinkLogger.debug("resolve retry host=\(url.host ?? "-") error=\(error.localizedDescription) remaining=\(remaining)")
                     attempt(url, apiKey: apiKey, remaining: remaining - 1, completion: completion)
                     return
                 }
@@ -105,6 +106,7 @@ struct ResolveClient: ResolveFetching, MissSending {
             let code = (response as? HTTPURLResponse)?.statusCode ?? 0
             guard (200...299).contains(code) else {
                 if remaining > 0 && !ResolveFailure.isPermanent(status: code) {
+                    DashlinkLogger.debug("resolve retry host=\(url.host ?? "-") http_status=\(code) remaining=\(remaining)")
                     attempt(url, apiKey: apiKey, remaining: remaining - 1, completion: completion)
                     return
                 }

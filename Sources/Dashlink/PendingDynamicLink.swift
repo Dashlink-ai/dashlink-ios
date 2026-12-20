@@ -210,6 +210,34 @@ public enum DashlinkError: Error, LocalizedError, Equatable {
     case decode
     case notConfigured
     case invalidAPIKey
+    // Phase 2 G4 createLink
+    /// 401: missing, invalid, expired, revoked or paused-org SDK key.
+    case unauthorized
+    /// 403 `scope_missing`: the SDK key is not enabled for link creation.
+    case scopeMissing
+    /// 403 `sdk_create_disabled`: the organization kill switch is on.
+    case createDisabled
+    /// 403 `key_owner_invalid`: the key creator is no longer an active org member.
+    case keyOwnerInvalid
+    /// 402 `quota_exceeded`: plan quota exhausted (not retryable until reset or plan change).
+    case quotaExceeded
+    /// 429 `rate_limited` or `daily_cap_exceeded`; `retryAfter` is the `Retry-After` seconds.
+    case rateLimited(retryAfter: TimeInterval?)
+    /// 422 `invalid_destination`.
+    case invalidDestination
+    /// 422 `domain_not_allowed`: destination host not in the org allow-list.
+    case domainNotAllowed
+    /// 422 `allow_list_empty`.
+    case allowListEmpty
+    /// 422 `template_not_found`.
+    case templateNotFound
+    /// 422 `back_half_taken`.
+    case backHalfTaken
+    /// Transport failure or timeout after retries (SDK error `network`).
+    case network
+    /// Other server error carrying the server `code`, e.g. 403 `subscription_required`
+    /// or other 422 validation codes.
+    case apiError(status: Int, code: String, message: String?)
 
     public var errorDescription: String? {
         switch self {
@@ -219,6 +247,23 @@ public enum DashlinkError: Error, LocalizedError, Equatable {
         case .decode: return "JSON resolve body was not an object"
         case .notConfigured: return "Call DynamicLinks.configure(apiKey:) before resolving"
         case .invalidAPIKey: return "DynamicLinks.configure requires a Dynamic Link API key (prefix dlk_sdk_)"
+        case .unauthorized: return "SDK API key is missing, invalid, expired or revoked"
+        case .scopeMissing: return "This SDK API key is not enabled for link creation"
+        case .createDisabled: return "In-app SDK link creation is disabled for this organization"
+        case .keyOwnerInvalid: return "The creator of this API key is no longer an active member of the organization"
+        case .quotaExceeded: return "Organization dynamic link quota has been exhausted"
+        case .rateLimited(let retryAfter):
+            if let retryAfter { return "SDK link creation rate limit exceeded; retry after \(Int(retryAfter)) s" }
+            return "SDK link creation rate limit exceeded"
+        case .invalidDestination: return "Invalid destination URL"
+        case .domainNotAllowed: return "Destination host is not in the organization's allowed destination domains"
+        case .allowListEmpty: return "Organization destination allow-list is empty"
+        case .templateNotFound: return "Dynamic link template not found for this organization"
+        case .backHalfTaken: return "The requested back_half is already in use"
+        case .network: return "Network error while creating the Dynamic Link"
+        case .apiError(let status, let code, let message):
+            if let message, !message.isEmpty { return "SDK link creation failed (HTTP \(status), \(code)): \(message)" }
+            return "SDK link creation failed (HTTP \(status), \(code))"
         }
     }
 }

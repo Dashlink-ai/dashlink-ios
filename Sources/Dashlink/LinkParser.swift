@@ -88,8 +88,8 @@ enum LinkParser {
         return comps.url
     }
 
-    static func missHost(_ hosts: Set<String>) -> String {
-        let normalized = hosts
+    static func normalizedHosts(_ hosts: Set<String>) -> [String] {
+        hosts
             .map { raw -> String in
                 var host = raw.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
                 for prefix in ["https://", "http://"] where host.hasPrefix(prefix) {
@@ -102,6 +102,9 @@ enum LinkParser {
             }
             .filter { !$0.isEmpty }
             .sorted()
-        return normalized.first ?? defaultMissHost
+    }
+
+    static func missHost(_ hosts: Set<String>) -> String {
+        normalizedHosts(hosts).first ?? defaultMissHost
     }
 }
