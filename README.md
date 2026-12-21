@@ -122,6 +122,48 @@ Optional **Info.plist** — disable pasteboard-based deferred deep linking:
 
 Default is `YES`. iOS 14+ may show an Allow Paste prompt on first open when deferred deep linking runs.
 
+## Creating links from your app (`createLink`)
+
+SDK `1.2.0` can create App Dynamic Links from inside your app via `POST /api/v1/sdk/create_link`.
+
+**Prerequisites:**
+- Enable **Allow SDK link creation** (`sdk_create_enabled`, off by default) on your `dlk_sdk_` key in **Settings → API Keys**.
+- Configure an allowed destination host (your organization website or allowed destination domains) and a Dynamic Link Template in **Settings → Dynamic Links**. The template chooses the short domain, store URLs, and platform behavior; requests cannot pick a domain directly.
+
+```swift
+let options = CreateLinkOptions(
+    destinationUrl: URL(string: "https://example.com/product/42"), // optional when a template provides a default
+    templateId: "tpl_abc123",                                       // optional; uses the org default template
+    deepLinkValue: "product/42",
+    params: ["sku": "42", "ref": "share"],
+    utmSource: "app_share",
+    utmMedium: "ios",
+    utmCampaign: "referral",
+    dedupeKey: "product-42-share"                                   // optional 24 h dedupe
+)
+
+do {
+    let created = try await DynamicLinks.shared.createLink(options)
+    print(created.url, created.backHalf, created.domain, created.reused)
+} catch DashlinkError.quotaExceeded {
+    // HTTP 402: organization Dynamic Link plan quota exhausted (hard stop)
+} catch DashlinkError.rateLimited(let retryAfter) {
+    // HTTP 429: Free 10/min & 100/day, Paid 30/min & 1,000/day (UTC)
+    print("Retry after:", retryAfter ?? 0)
+} catch DashlinkError.scopeMissing {
+    // HTTP 403: sdk_create_enabled is off on this dlk_sdk_ key
+} catch DashlinkError.createDisabled {
+    // HTTP 403: organization-level SDK link creation kill switch is off
+} catch let error as DashlinkError {
+    // Other typed cases: .unauthorized, .keyOwnerInvalid, .invalidDestination,
+    // .domainNotAllowed, .allowListEmpty, .templateNotFound, .backHalfTaken,
+    // .network, .apiError(status:code:message:)
+    print(error)
+}
+```
+
+A completion-handler overload `DynamicLinks.shared.createLink(options) { result in ... }` is also available. Each call attaches an `Idempotency-Key` header reused across up to 2 automatic retries (1 s, then 3 s) on network errors and 5xx responses. Links created via the SDK count toward the same plan Dynamic Link quota (HTTP `402 quota_exceeded` hard stop) and are subject to per-key rate limits (**Free:** 10/min & 100/day; **Paid:** 30/min & 1,000/day, UTC).
+
 ## Diagnostics logging
 
 ```swift
